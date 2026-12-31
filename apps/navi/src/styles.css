@@ -185,7 +185,7 @@ input[type=checkbox]:not([role]) { appearance: none; width: 24px; height: 24px; 
 .qr { width: min(280px, 100%); border-radius: 12px; } .full-image { display: block; width: 100%; } .full-image img { display: block; max-width: 100%; margin: auto; cursor: zoom-in; } .full-image.big { width: auto; } .full-image.big img { max-width: none; cursor: zoom-out; }
 .sheet a:not(.btn, .cell), .modal a:not(.btn) { color: var(--accent); }
 @keyframes pop { from { transform: scale(1.06); opacity: 0; } }
-@media (min-width: 640px) { .modal { width: 560px; height: auto; max-height: min(86vh, 860px); margin: auto; border-radius: 16px; } .modal[open] { animation: pop .25s var(--ease); } .modal.wide { width: 720px; } }
+@media (min-width: 640px) { .modal { width: 560px; max-width: calc(100% - 32px); height: auto; max-height: min(86vh, 860px); margin: auto; border-radius: 16px; } .modal[open] { animation: pop .25s var(--ease); } .modal.wide { width: 720px; } }
 
 /* ───── 假名表 ───── */
 .picker { display: grid; gap: 16px; max-width: 420px; margin: 0 auto; }

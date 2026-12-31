@@ -100,7 +100,7 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
   await view('活动资料'); await sheet.getByRole('button', { name: L('导入'), exact: true }).click(); await p.locator('#import-text').fill('date,booth,type,performer,time\n2027-05-01,1112,photo,Test A,15:00-15:30\n2027-05-01,1113,???,Test B,'); await p.waitForTimeout(500); await scan('18table');
 }));
 // 全面屏：刘海、状态栏、手势条占据的区域里不能有按钮
-for (const [name, width, height, i] of [['竖屏', 393, 852, { top: 48, bottom: 24, left: 0, right: 0 }], ['横屏·左', 852, 393, { top: 24, bottom: 16, left: 48, right: 0 }], ['横屏·右', 852, 393, { top: 24, bottom: 16, left: 0, right: 48 }]] as const) {
+for (const [name, width, height, i] of [['竖屏', 393, 852, { top: 48, bottom: 24, left: 0, right: 0 }], ['横屏·左', 852, 393, { top: 24, bottom: 16, left: 48, right: 0 }], ['横屏·右', 852, 393, { top: 24, bottom: 16, left: 0, right: 48 }], ['折叠屏', 640, 1114, { top: 24, bottom: 16, left: 0, right: 0 }]] as const) {
   const ctx = await b.newContext({ viewport: { width, height }, locale: 'zh-CN', serviceWorkers: 'block' }), p = await ctx.newPage();
   p.setDefaultTimeout(5000);
   await (await ctx.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { ...i } });

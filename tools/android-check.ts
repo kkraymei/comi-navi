@@ -1,6 +1,6 @@
 /**
  * 在已连接的 Android 设备或模拟器上验收安装包的原生部分（网页部分由 e2e.ts 覆盖）。
- *   npm run apk -- --debug && npm run android-check -- <设备序列号>  [--shots <目录>]
+ *   npm run apk -- --debug && npm run android-check -- <设备序列号>  [--shots <目录>] [--only <步骤名的正则>]
  * 使用调试包，应用 id 带 .debug 后缀，不会动到已安装的正式版。
  */
 import { execFileSync } from 'node:child_process';
@@ -11,6 +11,7 @@ import { createEntry, encodeShare, GeoFrame, type VenuePackage } from '../packag
 import { ROOT } from './paths.ts';
 
 const args = process.argv.slice(2), si = args.indexOf('--shots'), shots = si < 0 ? null : args.splice(si, 2)[1]!;
+const oi = args.indexOf('--only'), only = oi < 0 ? null : new RegExp(args.splice(oi, 2)[1]!);
 const serial = args.find((a) => !a.startsWith('--'));
 const PKG = 'io.github.kkraymei.cominavi.debug', ACT = `${PKG}/io.github.kkraymei.cominavi.MainActivity`;
 const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { version: string };
@@ -31,6 +32,8 @@ const page = async (): Promise<Page> => { const p = await (await d.webView({ pkg
 const shot = async (n: string) => { if (shots) fs.writeFileSync(path.join(shots, `apk-${n}.png`), await d.screenshot()); };
 let bad = 0, n = 0, p!: Page;
 async function step(name: string, f: () => Promise<string | void>): Promise<void> {
+  // 后面的步骤都要用到前两步的状态
+  if (only && n >= 2 && !only.test(name)) return;
   const t = Date.now(); n++;
   try { const note = await f(); console.log(`  ✓ ${name}  ${Date.now() - t} ms${note ? `  ${note}` : ''}`); }
   catch (e) { bad++; console.log(`  ✗ ${name}\n      ${(e as Error).message.split('\n')[0]}`); await shot(`fail-${n}`); }
@@ -174,6 +177,46 @@ await step('室外 GPS：用模拟坐标定位到车站', async () => {
     await sleep(900); await shot('gps-fix');
   } finally { for (const x of ['gps', 'network', 'fused']) await sh(`cmd location providers remove-test-provider ${x}`); }
   return st.name;
+});
+/** 点系统界面里写着这段文字（或以它为说明）的一项 */
+const tapText = async (text: string, ms?: number) => {
+  let b: RegExpExecArray | null = null;
+  await until(async () => { await sh('uiautomator dump /sdcard/ui.xml'); b = new RegExp(`(?:text|content-desc)="(?:${text})"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(await sh('cat /sdcard/ui.xml; rm /sdcard/ui.xml')); return !!b; }, `系统界面里没有「${text}」`, ms);
+  await sh(`input tap ${(+b![1]! + +b![3]!) / 2} ${(+b![2]! + +b![4]!) / 2}`);
+};
+const view = async (name: string) => { await tab('清单'); await p.locator('.sheet').getByRole('radio', { name, exact: true }).click(); };
+const row = (name: string) => p.locator('.sheet .info-list > li', { hasText: name }).first();
+await step('活动资料：从系统文件选择器导入，预览后写入', async () => {
+  const name = 'cmmap-demo.import.json', to = `/sdcard/Download/${name}`;
+  execFileSync(process.env.ADB ?? 'adb', ['-s', d.serial(), 'push', path.join(ROOT, 'docs/IMPORT.demo.json'), to], { stdio: 'ignore' });
+  await sh(`content call --uri content://media --method scan_file --arg ${to}`);
+  try {
+    await view('活动资料'); await p.locator('.sheet').getByRole('button', { name: '导入', exact: true }).click();
+    await modal('批量导入').getByRole('button', { name: '选择文件' }).click({ noWaitAfter: true });
+    await until(async () => /documentsui/i.test(await front()), '没有打开系统的文件选择器'); await sleep(900); await shot('pick');
+    const pick = name.replace(/\./g, '\\.');
+    // 直接能看到就点；否则进下载目录：有的设备是文件夹，有的在侧栏
+    await tapText(pick, 1500).catch(async () => { await tapText('Download', 1500).catch(async () => { await tapText('显示根目录|Show roots'); await sleep(500); await tapText('下载|下载内容|Downloads?'); }); await sleep(700); await tapText(pick); }); await until(mine, '选择后没有回到应用');
+    await modal('导入活动资料').getByText(/新增 16，更新 0/).waitFor(); await shot('info-preview');
+    await modal('导入活动资料').getByRole('button', { name: '导入 16 项' }).click(); await modal('导入活动资料').waitFor({ state: 'detached' });
+    await row('限定扇子派发').waitFor(); await shot('info');
+  } finally { await sh(`rm -f ${to}`); for (let i = 0; i < 4 && !(await mine()); i++) { await key('BACK'); await sleep(500); } }
+});
+await step('Coser 行程：识别、保存、加入清单，进程结束后仍在', async () => {
+  await view('Coser'); await p.locator('.sheet').getByRole('button', { name: '识别行程', exact: true }).click();
+  const m = modal('识别 Coser 行程');
+  await m.getByLabel('行程文字').fill('星野ミオ\n1日目 11:00〜13:00 東8 アリス\n2日目 13:00-15:00 屋上 魔女\n\n小夜 | Day1 | 东8 | 12点-下午2点半 | 雪女');
+  await m.getByRole('button', { name: '保存 3 条' }).waitFor(); await shot('coser-read'); await m.getByRole('button', { name: '保存 3 条' }).click(); await m.waitFor({ state: 'detached' });
+  assert(/11:00–13:00/.test(await row('星野ミオ').innerText()) && /12:00–14:30/.test(await row('小夜').innerText()), '时段不对');
+  await row('小夜').getByRole('button', { name: /加入清单/ }).click(); await row('小夜').getByRole('button', { name: /已在清单里/ }).waitFor(); await shot('coser');
+  await sh(`am force-stop ${PKG}`); await sh(`am start -W -n ${ACT}`); p = await page();
+  await view('Coser'); await row('小夜').waitFor(); await view('我的清单'); await p.locator('.sheet').getByText(/12:00–14:30/).waitFor();
+});
+await step('按活动时段规划，搜索能找到 Coser', async () => {
+  await tab('路线'); const plan = p.getByRole('button', { name: /^(重新)?规划/ }).first(); await plan.waitFor(); await plan.click();
+  await p.locator('.stops').getByText(/12:00–14:30/).waitFor(); await shot('info-plan');
+  await tab('地图'); await p.getByLabel('搜索摊位、清单或设施').fill('星野'); await p.locator('.hits button').first().click();
+  await row('星野ミオ').waitFor(); await sleep(900); await shot('info-map'); await key('BACK');
 });
 await step('横屏：按钮互不遮挡', async () => {
   await sh('settings put system user_rotation 1'); await sleep(1500); await shot('landscape');
