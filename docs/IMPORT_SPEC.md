@@ -3,7 +3,7 @@
 状态：CMMap 0.4.0 起已实现（本文按 0.3.0（51e7f0a）的地图、清单和导航模型起草）。用法见[用户手册](用户手册.md#导入活动资料)。  
 配套：[JSON Schema](IMPORT.schema.json) · [虚构 JSON 示例](IMPORT.example.json) · [同内容 CSV 示例](IMPORT.example.csv) · [普通表格模板](IMPORT.template.csv)。
 
-v1.1 新增：`summary`（简介）、`organizer`（活动与物料也可写企业名）、活动类型 `task`（打卡/任务）。`schema` 仍为 1，v1.0 文件不用修改。CMMap 0.4.0 会忽略前两个字段，并把 `task` 活动列为不能导入的条目。
+v1.1 新增：`summary`（简介）、`organizer`（活动与物料也可写企业名）、活动类型 `task`（打卡/任务）。`schema` 仍为 1，v1.0 文件不用修改。CMMap 0.4.1 起支持；0.4.0 会忽略前两个字段，并把 `task` 活动列为不能导入的条目。
 
 ## 1. 目标与边界
 
