@@ -1,11 +1,12 @@
 import { AttributionControl, LngLat, Map as MapLibre, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type MapGeoJSONFeature, type PointLike } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { tr, bbox, extentOf, inExtent, tn, type LevelId, type Vec2 } from '@cmmap/core';
+import { infoSpots } from '../info.ts';
 import { gates, origins, routingKey } from '../plan.ts';
 import { allPois, get, placeOf, set, subscribe, toast, type Selection, type State } from '../store.ts';
 import { clampView, MPP0 } from './extent.ts';
-import { accessData, entryData, fc, makeGeo, routeData, routeLegs, shownEntries, staticData, type Data } from './data.ts';
-import { arrowImage, labelBoard, noEntryImage, PIXEL_RATIO, pinBoard, pinImage, poiImage, POI_STYLE, transferImage } from './icons.ts';
+import { accessData, entryData, fc, infoData, makeGeo, routeData, routeLegs, shownEntries, staticData, type Data } from './data.ts';
+import { arrowImage, INFO_PIN, infoImage, labelBoard, noEntryImage, PIXEL_RATIO, pinBoard, pinImage, poiImage, POI_STYLE, transferImage } from './icons.ts';
 import { buildMarks, buildMeshes, buildRoute, type Mat } from './mesh.ts';
 import { SceneLayer, type Billboard } from './scene.ts';
 import { ABOVE_SCENE, ALWAYS, buildStyle, LEVELED, levelIs, PLAN } from './style.ts';
@@ -78,6 +79,7 @@ export class MapController {
     for (const p of [1, 2, 3, 4] as const) put(`pin-${p}`, pinImage(PRIORITY_COLOR[p], false));
     put('pin-done', pinImage(DONE_COLOR, true));
     put('pin-here', pinImage((this.dark ? DARK : LIGHT).route, false, true));
+    for (const k of Object.keys(INFO_PIN) as (keyof typeof INFO_PIN)[]) put(`info-${k}`, infoImage(k));
     put('arrow', arrowImage('#ffffff'));
     put('no-entry', noEntryImage());
     for (const l of get().venue!.levels) for (const dir of ['up', 'down'] as const) put(`xfer-${dir}-${l.id}`, transferImage(dir === 'up', l.name, this.dark ? DARK : LIGHT));
@@ -119,6 +121,7 @@ export class MapController {
     if (s.level !== p.level || s.view !== p.view) this.applyMode(s, p.view);
     if (s.entries !== p.entries || s.day !== p.day || s.plan !== p.plan || s.event !== p.event) { const d = entryData(s); this.data('marks', d.marks); this.data('pins', d.pins); }
     if (s.plan !== p.plan || s.nav !== p.nav || s.entries !== p.entries) { const d = routeData(s); this.data('route', d.route); this.data('transfers', d.transfers); }
+    if (s.info !== p.info || s.day !== p.day || s.event !== p.event || s.settings.infoPins !== p.settings?.infoPins || s.lang !== p.lang) this.data('infoPins', infoData(s));
     if (s.view !== '2d') this.syncScene(s, p);
     if (s.position !== p.position) {
       const g = makeGeo(s);
@@ -171,6 +174,7 @@ export class MapController {
       const e = s.entries.find((x) => x.id === sel.id), r = e?.code ? s.index!.get(e.code) : null;
       if (r) out.push(g.poly(s.index!.splitPolygon(r.booth, r.split), { level: r.booth.level })); else if (e?.spot) out.push(g.point(e.spot.at, { level: e.spot.level }));
     }
+    if (sel?.type === 'info') { const x = infoSpots(s).find((y) => y.key === sel.key), a = x && [...s.venue!.spaces, ...s.event!.zones].find((y) => y.id === x.space); if (a) out.push(g.poly(a.polygon, { level: a.level })); if (x) out.push(g.point(x.at, { level: x.level })); }
     if (sel?.type === 'spot') out.push(g.point(sel.at, { level: sel.level, pin: true }));
     if (sel?.type === 'poi') { const p = allPois(s).find((x) => x.id === sel.id); if (p) out.push(g.point(p.at, { level: p.level })); }
     this.data('selected', fc(out));
@@ -199,6 +203,8 @@ export class MapController {
     }
     const pin = hit(['pins'], 4);
     if (pin) return this.select({ type: 'entry', id: String(pin.properties.id) });
+    const info = hit(['info-pins'], 3);
+    if (info) return this.select(info.properties.code ? { type: 'booth', code: String(info.properties.code) } : { type: 'info', key: String(info.properties.id) });
     const local = s.geo!.toLocal(ll);
     // 摊位直接用坐标判断，比渲染查询可靠；放大不足时允许就近吸附
     const reach = Math.max(0.3, 9 * (MPP0 / 2 ** this.map.getZoom()));
@@ -271,6 +277,7 @@ export class MapController {
     if (sel.type === 'spot') return this.flyTo(sel.level, sel.at);
     if (sel.type === 'booth') { const r = s.index!.get(sel.code); if (r) this.flyTo(r.booth.level, r.at); return; }
     if (sel.type === 'poi') { const p = allPois(s).find((x) => x.id === sel.id); if (p) this.flyTo(p.level, p.at, 17.6); return; }
+    if (sel.type === 'info') { const x = infoSpots(s).find((y) => y.key === sel.key); if (x) this.flyTo(x.level, x.at, 17.4); return; }
     const e = s.entries.find((x) => x.id === sel.id), p = e && placeOf(s, e);
     if (p) this.flyTo(p.level, p.at);
   }

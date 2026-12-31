@@ -1,10 +1,11 @@
 import { useRef, useSyncExternalStore } from 'react';
 import { tr,
-  compareVersions, createEntry, emptyFilter, EventIndex, detectLang, GeoFrame, NavGraph, localName, pointInPolygon as inside, setLang, setNames, tn,
-  type AccessCondition, type Anchor, type Entry, type Lang, type EntryFilter, type EntrySort, type EventPackage, type LevelId, type Path, type PlanMode, type PlanResult,
+  compareVersions, createEntry, emptyFilter, emptyInfo, EventIndex, detectLang, GeoFrame, NavGraph, localName, pointInPolygon as inside, setLang, setNames, tn,
+  type AccessCondition, type Anchor, type Entry, type Lang, type EntryFilter, type EntrySort, type EventPackage, type InfoBatch, type InfoStore, type LevelId, type Path, type PlanMode, type PlanResult,
   type Poi, type Priority, type RouteOptions, type UserPosition, type Vec2, type VenuePackage,
 } from '@cmmap/core';
 import * as db from './db.ts';
+import { itemOf, loadInfo } from './info.ts';
 import type { MapProject } from '@cmmap/mapkit';
 import { availablePacks, eventChoices, pendingEvent, type PackInfo } from './packs.ts';
 import { todayDay } from './time.ts';
@@ -16,7 +17,10 @@ export type Selection =
   | { type: 'booth'; code: string }
   | { type: 'entry'; id: string }
   | { type: 'poi'; id: string }
+  /** 不在摊位上的活动资料（区域、自定位置） */
+  | { type: 'info'; key: string }
   | { type: 'spot'; level: LevelId; at: Vec2 };
+export type ListView = 'list' | 'coser' | 'info';
 
 export interface Settings {
   lang: 'auto' | Lang;
@@ -31,8 +35,10 @@ export interface Settings {
   autoUpdate: boolean;
   /** 在地图上叠加从附近车站到入场口的步行路线与停车场 */
   access: boolean;
+  /** 在地图上显示活动资料 */
+  infoPins: boolean;
 }
-export const defaultSettings: Settings = { lang: 'auto', theme: 'auto', pace: 1, crowd: 1.3, stepFree: false, conditions: {}, defaultStay: 4, autoReplan: true, keepAwake: true, autoUpdate: true, access: false };
+export const defaultSettings: Settings = { lang: 'auto', theme: 'auto', pace: 1, crowd: 1.3, stepFree: false, conditions: {}, defaultStay: 4, autoReplan: true, keepAwake: true, autoUpdate: true, access: false, infoPins: true };
 
 export type PlaceRef = { type: 'position' } | { type: 'poi'; id: string } | { type: 'spot'; level: LevelId; at: Vec2; label: string };
 export interface PlanConfig {
@@ -66,9 +72,12 @@ export interface NavState {
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
 export type Dialog =
   | { type: 'entry'; id: string | null; draft?: Partial<Entry> }
-  | { type: 'import'; text?: string }
+  | { type: 'import'; text?: string; bytes?: Uint8Array }
   | { type: 'share'; ids?: string[]; all?: boolean }
-  | { type: 'merge'; title: string; entries: Entry[]; images: Map<string, { type: string; data: Uint8Array }> }
+  | { type: 'merge'; title: string; entries: Entry[]; images: Map<string, { type: string; data: Uint8Array }>; /** 备份里附带的活动资料 */ info?: unknown[] }
+  | { type: 'info'; raw: unknown; title: string }
+  | { type: 'table'; text: string; bytes?: Uint8Array; title: string }
+  | { type: 'coser'; text?: string }
   | { type: 'locate' }
   | { type: 'access' }
   | { type: 'image'; id: string }
@@ -87,6 +96,10 @@ export interface State {
   graph: NavGraph | null;
   geo: GeoFrame | null;
   entries: Entry[];
+  /** 活动资料，与清单分开保存 */
+  info: InfoStore;
+  infoLog: InfoBatch[];
+  listView: ListView;
   day: number;
   level: LevelId;
   view: ViewMode;
@@ -117,7 +130,7 @@ const systemLang = (): Lang => detectLang(navigator.languages);
 const applyLang = (s: Settings): Lang => { const l = s.lang === 'auto' ? systemLang() : s.lang; setLang(l); return l; };
 
 let state: State = {
-  lang: applyLang(defaultSettings), phase: 'loading', error: '', packs: [], venue: null, event: null, index: null, graph: null, geo: null, entries: [], day: 1, level: '1F', view: '2d', tab: 'map', selection: null,
+  lang: applyLang(defaultSettings), phase: 'loading', error: '', packs: [], venue: null, event: null, index: null, graph: null, geo: null, entries: [], info: emptyInfo(''), infoLog: [], listView: 'list', day: 1, level: '1F', view: '2d', tab: 'map', selection: null,
   position: null, filter: emptyFilter(), sort: 'priority', settings: defaultSettings, planConfig: defaultPlanConfig, plan: null, planning: false, nav: null, blocks: [], picking: null, gps: 'off',
   toast: null, dialog: null, updateReady: null, update: { status: 'idle' }, offlineReady: false,
 };
@@ -186,13 +199,13 @@ export async function openEvent(id: string): Promise<void> {
   const venue = (await vinfo.load()) as VenuePackage, data = await info.load();
   const event = info.type === 'recipe' ? await pendingEvent(data as MapProject, venue) : (data as EventPackage);
   if (compareVersions(venue.version, event.venue.minVersion) < 0) throw new Error(tr('场馆包版本过旧：展会地图需要 {0} 或更新，当前为 {1}', [event.venue.minVersion, venue.version]));
-  const [entries, position, planConfig, blocks, day] = await Promise.all([
-    db.listEntries(id), db.getKv<UserPosition>(`position:${id}`), db.getKv<Partial<PlanConfig>>(`planConfig:${id}`), db.getKv<State['blocks']>(`blocks:${id}`), db.getKv<number>(`day:${id}`),
+  const [entries, position, planConfig, blocks, day, own] = await Promise.all([
+    db.listEntries(id), db.getKv<UserPosition>(`position:${id}`), db.getKv<Partial<PlanConfig>>(`planConfig:${id}`), db.getKv<State['blocks']>(`blocks:${id}`), db.getKv<number>(`day:${id}`), loadInfo(id),
   ]);
   const today = todayDay(event);
   setNames(venue.i18n, event.i18n);
   set({
-    phase: 'ready', event, venue, index: new EventIndex(event), graph: NavGraph.build(venue, event), geo: new GeoFrame(venue.georef), entries,
+    phase: 'ready', event, venue, index: new EventIndex(event), graph: NavGraph.build(venue, event), geo: new GeoFrame(venue.georef), entries, ...own,
     // 位置超过 3 小时就不再可信
     position: position && Date.now() - position.time < 3 * 3600_000 ? position : null,
     planConfig: { ...defaultPlanConfig, ...planConfig }, blocks: blocks ?? [], day: today?.id ?? (event.days.some((d) => d.id === day) ? day! : event.days[0]!.id),
@@ -271,13 +284,16 @@ export function levelName(s: State, id: LevelId): string { return s.venue?.level
 export function spaceName(s: State, id: string): string { return tn(s.venue?.spaces.find((x) => x.id === id)?.name ?? id); }
 export function allPois(s: State): Poi[] { return [...(s.venue?.pois ?? []), ...(s.event?.pois ?? []), ...(s.venue?.parking ?? []).map(({ capacity: _capacity, ...p }) => ({ ...p, kind: 'parking' as const }))]; }
 
-export interface Placed { level: LevelId; at: Vec2; access: Vec2; space: string | null }
+export interface Placed { level: LevelId; at: Vec2; access: Vec2; space: string | null; /** 只知道位置，没有可走的数据 */ noRoute?: boolean }
 /** 条目在地图上的位置；编号在本届地图中不存在时为 null */
 export function placeOf(s: State, e: Entry): Placed | null {
   if (e.code) {
     const r = s.index?.get(e.code);
     return r ? { level: r.booth.level, at: r.at, access: r.booth.access, space: r.booth.space } : null;
   }
+  // 区域类资料：标在区域中间，走到区域内的通道或门口
+  const f = e.ref && itemOf(s, e.ref)?.fix;
+  if (e.spot && f?.ok && f.at && f.at[0] === e.spot.at[0] && f.at[1] === e.spot.at[1]) return { level: f.level!, at: f.at, access: f.access!, space: f.space ?? null, ...(f.problem === 'no-route' ? { noRoute: true } : {}) };
   return e.spot ? { level: e.spot.level, at: e.spot.at, access: e.spot.at, space: null } : null;
 }
 export function anchorFor(s: State, level: LevelId, p: Vec2, maxDist = 80): Anchor | null {

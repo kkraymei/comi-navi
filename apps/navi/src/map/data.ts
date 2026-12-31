@@ -2,6 +2,7 @@ import { tr, bbox, extentOf, pathPolylines, polygonArea, tn, type Path, type Vec
 import type { FeatureCollection, Feature, Geometry } from 'geojson';
 import { gates, origins } from '../plan.ts';
 import { fmtMin } from '../time.ts';
+import { infoSpots } from '../info.ts';
 import { allPois, placeOf, type State } from '../store.ts';
 import { DONE_COLOR, PRIORITY_COLOR } from './theme.ts';
 import { POI_STYLE } from './icons.ts';
@@ -113,6 +114,18 @@ export function entryData(s: State): { marks: Data; pins: Data } {
     pins.push(point(p.at, { id: e.id, level: p.level, icon: done ? 'pin-done' : `pin-${e.priority}`, text: label, rank: done ? 9 : e.priority, name: e.name || e.code || tr('标记') }));
   }
   return { marks: fc(marks), pins: fc(pins) };
+}
+
+/** 活动资料的标记：同一位置只画一个 */
+export function infoData(s: State): Data {
+  if (!s.settings.infoPins || !s.info.datasets.size) return fc([]);
+  const { point } = makeGeo(s);
+  return fc(infoSpots(s).map((x) => {
+    const live = x.items.filter((i) => !i.off), n = live.filter((i) => i.type !== 'place').length, people = live.filter((i) => i.coser).length;
+    const kind = people ? 'coser' : live.some((i) => i.type === 'activity') ? 'activity' : n ? 'material' : 'place';
+    const text = x.code ? (n > 1 ? tr('{0} 等 {1} 项', [(live.find((i) => i.type !== 'place') ?? live[0] ?? x.items[0])!.name, n]) : (live.find((i) => i.type !== 'place') ?? x.items[0]!).name) : people ? tr('{0} · {1} 位 Coser', [x.label, people]) : n ? tr('{0} · {1} 项', [x.label, n]) : x.label;
+    return point(x.at, { id: x.key, code: x.code ?? '', level: x.level, icon: `info-${kind}`, text, rank: kind === 'coser' ? 0 : kind === 'place' ? 3 : 1 });
+  }));
 }
 
 /** 要画出的路线；active 为当前导航段，没有导航时整条计划都算 */

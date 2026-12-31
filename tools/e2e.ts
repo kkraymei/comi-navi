@@ -1,7 +1,7 @@
 /**
  * 端到端验收：用本机 Edge（或 Chrome）运行生产构建，逐项走完主要流程。
  *   npm run build && npm run e2e            全部
- *   node tools/e2e.ts --only navi           只测导航 App（pdf 由 PDF 生成地图，editor 编辑器，blank 从空白工程重建）
+ *   node tools/e2e.ts --only navi           只测导航 App（info 活动资料与 Coser，pdf 由 PDF 生成地图，editor 编辑器，blank 从空白工程重建）
  *   加 --shots <目录> 保存截图；加 --slow 4 把 CPU 降速 4 倍，用来找只在慢电脑上出现的问题
  */
 import fs from 'node:fs';
@@ -735,12 +735,158 @@ async function fromBlank(browser: Browser): Promise<void> {
   await ctx.close(); server.closeAllConnections(); server.close();
 }
 
+// ───────────────────────── 活动资料与 Coser 在场时间 ─────────────────────────
+
+async function info(browser: Browser): Promise<void> {
+  const port = 4195, url = `http://localhost:${port}/`, server = await serve(path.join(ROOT, 'apps/navi/dist'), port), demoFile = path.join(ROOT, 'docs/IMPORT.demo.json');
+  const open = async (at: string): Promise<{ ctx: BrowserContext; s: Suite }> => {
+    const ctx = await browser.newContext({ ...MOBILE, serviceWorkers: 'block' });
+    await ctx.clock.setFixedTime(new Date(at));
+    await ctx.route((u) => u.hostname !== 'localhost', (r) => r.abort());
+    ctx.setDefaultTimeout(6000 * slow);
+    const page = await ctx.newPage(), errors: string[] = [];
+    watch(page, errors); await throttle(page);
+    await page.goto(url);
+    await page.locator('.locate-btn').waitFor({ timeout: 20_000 });
+    return { ctx, s: { name: 'info', page, errors } };
+  };
+  // 首日中午：有人在场，有人还没来
+  const { ctx, s } = await open('2027-05-01T12:10:00+09:00'), p = s.page, modal = p.getByRole('dialog'), sheet = p.locator('.sheet');
+  const tab = (n: string) => p.locator('.tabs button', { hasText: n }).click(), view = (n: string) => sheet.getByRole('radio', { name: n, exact: true }).click();
+  const says = (l: typeof modal, re: RegExp, why: string) => until(async () => re.test(await l.innerText()), why);
+  const row = (n: string) => sheet.locator('.info-list > li', { hasText: n }).first();
+  const file = async (f: string | { name: string; mimeType: string; buffer: Buffer }) => { await modal.locator('input[type=file]').first().setInputFiles(f); };
+
+  await step(s, '导入资料文件：预览、待定位单列，确认后写入', async () => {
+    await tab('清单'); await view('活动资料');
+    await shot(p, 'info-empty');
+    await sheet.getByRole('button', { name: '选择文件' }).click();
+    await file(demoFile);
+    await says(modal, /新增 16，更新 0，未变 0，待定位 1/, '预览的数量不对');
+    await shot(p, 'info-preview');
+    await modal.getByRole('radio', { name: '待定位' }).click();
+    await says(modal, /资料写的是 南3，地图上在 西4/, '没有列出馆号冲突');
+    await modal.getByRole('button', { name: '导入 16 项' }).click();
+    await modal.waitFor({ state: 'detached' });
+    await says(sheet, /限定扇子派发/, '资料没有显示');
+    await shot(p, 'info-list');
+  });
+  await step(s, '重复导入没有变化', async () => {
+    await sheet.getByRole('button', { name: '导入', exact: true }).click(); await file(demoFile);
+    await says(modal, /新增 0，更新 0，未变 16/, '重复导入应当没有变化');
+    await modal.getByRole('button', { name: '关闭' }).click();
+  });
+  await step(s, '馆号冲突要核对后才定位', async () => {
+    await row('馆号写错的示例').locator('.info-main').click();
+    assert(!(await row('馆号写错的示例').getByRole('button', { name: '在地图上查看' }).count()), '没有确认就给了位置');
+    await row('馆号写错的示例').getByRole('button', { name: /核对过了/ }).click();
+    await row('馆号写错的示例').getByRole('button', { name: '在地图上查看' }).waitFor();
+  });
+  await step(s, 'Coser 在场时间：按区域分组，区分在场、稍后与未公布', async () => {
+    await view('Coser');
+    await says(sheet, /東8|东8/, '没有 Cosplay 区分组');
+    assert(/在场，到 13:00/.test(await row('示例 Coser 甲').innerText()), '应当在场');
+    assert(/12:30 起/.test(await row('示例 Coser 乙').innerText()), '应当稍后到');
+    assert(/时间未公布/.test(await row('示例 Coser 丙').innerText()), '时间应当是未公布');
+    await shot(p, 'coser');
+    await sheet.getByRole('button', { name: /^现在在场/ }).click();
+    assert(!(await sheet.innerText()).includes('示例 Coser 乙'), '筛选没有生效');
+    await sheet.getByRole('button', { name: /^现在在场/ }).click();
+  });
+  await step(s, '识别行程文字：多人、多日、约略时间，补全后保存', async () => {
+    await sheet.getByRole('button', { name: '识别行程', exact: true }).click();
+    await p.locator('#coser-text').fill('星野ミオ@mio_test\n1日目(5/1) 11:00〜12:30 東8 アリス（夢の国）\n2日目(5/2) 13:00-15:00 屋上展示場 魔女\n\n小夜 | 5月1日 | cos区 | 12点-下午2点半 | 雪女\n5/1 东8 14時頃から');
+    await says(modal, /识别 4 条，1 条未选或待补/, '识别数量不对');
+    await shot(p, 'coser-dialog');
+    await modal.locator('.coser-rows li').nth(3).getByPlaceholder('名字').fill('阿澈');
+    await modal.getByRole('button', { name: '保存 4 条' }).click();
+    await modal.waitFor({ state: 'detached' });
+    assert(/在场，到 12:30/.test(await row('星野ミオ').innerText()) && /在场，到 14:30/.test(await row('小夜').innerText()) && /14:00 起/.test(await row('阿澈').innerText()), `在场时间不对：${await sheet.innerText()}`);
+    await sheet.getByRole('radio', { name: '第 2 天' }).click();
+    assert(/13:00–15:00/.test(await row('星野ミオ').innerText()), '第二天的时间不对');
+    await sheet.getByRole('radio', { name: '第 1 天' }).click();
+  });
+  await step(s, '改时间不会多出一个人；重新载入后仍在', async () => {
+    await sheet.getByRole('button', { name: '识别行程', exact: true }).click();
+    await p.locator('#coser-text').fill('小夜 5/1 东8 13:00-15:00');
+    await modal.getByRole('radio', { name: '改成新的时间' }).waitFor();
+    await modal.getByRole('button', { name: '保存 1 条' }).click();
+    await modal.waitFor({ state: 'detached' });
+    await p.reload(); await p.locator('.locate-btn').waitFor({ timeout: 20_000 });
+    await tab('清单'); await view('Coser');
+    assert(await sheet.locator('.info-list > li', { hasText: '小夜' }).count() === 1, '多出了重复的人');
+    assert(/13:00–15:00/.test(await row('小夜').innerText()), '时间没有更新');
+  });
+  await step(s, '加入清单：时段进入路线，未公布结束时间的先由用户决定', async () => {
+    await row('小夜').getByRole('button', { name: /加入清单/ }).click();
+    await row('示例 Coser 乙').getByRole('button', { name: /加入清单/ }).click();
+    await view('活动资料');
+    await row('新作舞台').getByRole('button', { name: /加入清单/ }).click();
+    await row('首日海报').getByRole('button', { name: /加入清单/ }).click();
+    await until(async () => /已售罄/.test(await p.locator('.toasts').innerText()), '售罄的不应加入');
+    await view('我的清单');
+    await says(sheet, /13:00–15:00/, '清单没有显示时段');
+    await tab('路线');
+    await sheet.getByRole('button', { name: /规划 3 个未访问摊位/ }).click();
+    await says(sheet, /共 2 站/, '应当只排进两站');
+    await says(sheet, /结束时间没有公布/, '没有说明未排入的原因');
+    await shot(p, 'info-plan');
+    const t = await sheet.locator('.stops').innerText();
+    assert(/新作舞台[\s\S]*小夜/.test(t), `顺序不对：${t}`);
+  });
+  await step(s, '地图：区域标记与卡片，屋顶不能导航', async () => {
+    await tab('地图');
+    await p.locator('#search').fill('示例 Coser 丙');
+    await p.locator('.hits button[role]').first().click();
+    await says(sheet, /没有可靠的通行数据/, '屋顶没有提示');
+    assert(await sheet.getByRole('button', { name: '导航' }).isDisabled(), '屋顶不应能导航');
+    await p.locator('#search').fill('示例 Coser 甲');
+    await p.locator('.hits button[role]').first().click();
+    await says(sheet, /东8|東8/, '没有打开 Cosplay 区');
+    await shot(p, 'info-map');
+  });
+  await step(s, '中文编码的普通表格：核对列，类型不明的单列', async () => {
+    // 「日期,摊号,类型,出演者,角色,时段」与两行内容的 GB18030 字节
+    const gb = Buffer.from('c8d5c6da2cccafbac52cc0e0d0cd2cb3f6d1ddd5df2cbdc7c9ab2ccab1b6ce0a323032372d30352d30312cc6f3d2b531313132 2cc9e3d3b02cb2e2cad4bcd72cbdc7c9ab412c31353a30302d31353a33300a323032372d30352d30312cc6f3d2b5313131332cc3d5d6aeceef2cb2e2cad4d2d22c2c0a'.replace(/ /g, ''), 'hex');
+    await tab('清单'); await view('活动资料');
+    await sheet.getByRole('button', { name: '导入', exact: true }).click();
+    await file({ name: '表格.csv', mimeType: 'text/csv', buffer: gb });
+    await says(modal, /地点 1，活动 1，物料 0/, '表格内容不对');
+    await says(modal, /不认识的类型「谜之物」/, '没有列出不认识的类型');
+    await shot(p, 'info-table');
+    await modal.getByRole('button', { name: '下一步' }).click();
+    await modal.getByRole('button', { name: '导入 2 项' }).click();
+    await modal.waitFor({ state: 'detached' });
+    await says(sheet, /测试甲/, '表格没有写入');
+    await view('活动资料');
+    await sheet.getByRole('button', { name: '撤销最近一次导入' }).click();
+    await until(async () => !(await sheet.innerText()).includes('测试甲'), '没有撤销');
+  });
+  await step(s, '备份带上资料，另一台设备导入后时段还在；链接会说明放不下', async () => {
+    await view('我的清单');
+    await sheet.getByRole('button', { name: '导出与分享' }).click();
+    await says(modal, /有 3 条带活动时段/, '没有说明链接放不下时段');
+    const [d] = await Promise.all([p.waitForEvent('download'), modal.getByRole('button', { name: '保存清单文件' }).click()]);
+    const zip = path.join(tmp, 'info.zip'); await d.saveAs(zip);
+    const other = await open('2027-05-01T12:10:00+09:00'), q = other.s.page, m = q.getByRole('dialog');
+    await q.locator('.tabs button', { hasText: '清单' }).click();
+    await q.getByRole('button', { name: '批量导入' }).first().click();
+    await m.locator('input[type=file]').first().setInputFiles(zip);
+    await until(async () => /附带 2 份活动资料/.test(await m.innerText()), '备份里没有资料');
+    await m.getByRole('button', { name: '导入 3 条' }).click();
+    await until(async () => /13:00–15:00/.test(await q.locator('.sheet').innerText()), '时段没有带过去');
+    assert(!other.s.errors.length, other.s.errors.join());
+    await other.ctx.close();
+  });
+  await ctx.close(); server.closeAllConnections(); server.close();
+}
+
 const channel = process.env.E2E_CHANNEL ?? 'msedge';
 const browser = await chromium.launch({ channel, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 console.log(`浏览器 ${channel} ${browser.version()}`);
 const t0 = performance.now();
 // 各套流程互不依赖，同时跑
-await Promise.all(Object.entries({ navi, pdf, editor, blank: fromBlank }).map(([name, run]) => (only && only !== name ? null : run(browser)))).catch((e) => { failures.push(String(e)); console.error(e); });
+await Promise.all(Object.entries({ navi, info, pdf, editor, blank: fromBlank }).map(([name, run]) => (only && only !== name ? null : run(browser)))).catch((e) => { failures.push(String(e)); console.error(e); });
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n通过 ${passed} 项，失败 ${failures.length} 项，用时 ${((performance.now() - t0) / 1000).toFixed(1)} s`);

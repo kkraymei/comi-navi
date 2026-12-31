@@ -64,12 +64,14 @@ export function MorePanel() {
       <Group title={tr('显示')}>
         <Field label={tr('语言 / Language')}><Segmented label={tr('语言 / Language')} value={s.settings.lang} onChange={(lang) => saveSettings({ lang })} options={[{ value: 'auto', label: tr('自动') }, { value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]} /></Field>
         <Field label={tr('配色')}><Segmented label={tr('配色')} value={s.settings.theme} onChange={(theme) => saveSettings({ theme })} options={[{ value: 'auto', label: tr('跟随系统') }, { value: 'light', label: tr('浅色') }, { value: 'dark', label: tr('深色') }]} /></Field>
+        <Switch label={tr('在地图上显示活动资料')} note={tr('Coser、舞台、派发等，只在平面图里显示')} checked={s.settings.infoPins} onChange={(infoPins) => saveSettings({ infoPins })} />
       </Group>
 
       <Group title={tr('数据')} note={[usage ? tr('清单与图片只保存在这台设备上，已用 {0}。', [usage]) : tr('清单与图片只保存在这台设备上。'), s.offlineReady ? tr('应用与地图已缓存，断网可用。') : null].filter(Boolean).join(' ')}>
         {persisted === false && !isNative ? <button type="button" className="cell action" onClick={() => void navigator.storage.persist().then((ok) => { setPersisted(ok); toast(ok ? tr('浏览器不会自动清理这些数据') : tr('浏览器没有批准，建议添加到主屏幕并定期导出备份')); })}>{tr('防止浏览器自动清理')}</button> : null}
         <button type="button" className="cell action" onClick={() => set({ dialog: { type: 'share', all: true } })}>{tr('导出备份')}</button>
         <button type="button" className="cell action" onClick={() => set({ dialog: { type: 'import' } })}>{tr('导入清单')}</button>
+        <button type="button" className="cell action" onClick={() => set({ tab: 'list', listView: 'info' })}>{tr('管理活动资料')}</button>
         <button type="button" className="cell action" onClick={() => void pruneImages(0).then((n) => toast(n ? tr('清理了 {0} 张不再使用的图片', [n]) : tr('没有可清理的图片')))}>{tr('清理图片')}</button>
       </Group>
 

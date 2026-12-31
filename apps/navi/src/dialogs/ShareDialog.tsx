@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { tr, encodeBundle, encodeShare, entriesToCsv, type Entry, type ListFile } from '@cmmap/core';
 import { getImage } from '../db.ts';
+import { infoFiles } from '../info.ts';
 import { canShareFile, canShareText, copyText, isNative, saveFile, shareBase, shareFile, shareText } from '../native.ts';
 import { set, toast, useApp } from '../store.ts';
 import { useVisible } from '../panels/ListPanel.tsx';
@@ -37,7 +38,7 @@ export function ShareDialog({ ids, all }: { ids?: string[] | undefined; all?: bo
   const save = async (send: boolean): Promise<void> => {
     const images = new Map<string, { type: string; data: Uint8Array }>();
     for (const id of new Set(list.flatMap((e) => e.images))) { const r = await getImage(id); if (r) images.set(id, { type: r.blob.type, data: new Uint8Array(await r.blob.arrayBuffer()) }); }
-    const zip = encodeBundle({ list: file(list), images }), name = `${base}.cmmap.zip`;
+    const zip = encodeBundle({ list: file(list), images, info: infoFiles(s, scope === 'all' ? undefined : list) }), name = `${base}.cmmap.zip`;
     if (send) await shareFile(zip, name, 'application/zip');
     else await keep(zip, name, 'application/zip');
   };
@@ -45,10 +46,12 @@ export function ShareDialog({ ids, all }: { ids?: string[] | undefined; all?: bo
     <Modal title={tr('导出与分享')} onClose={() => set({ dialog: null })}>
       <div className="form">
         {!ids && visible.length === s.entries.length ? null : <Segmented label={tr('范围')} value={scope} onChange={setScope} options={[...(ids ? [{ value: 'picked' as const, label: tr('选中的 {0} 条', [ids.length]) }] : []), { value: 'visible' as const, label: tr('当前筛选 {0} 条', [visible.length]) }, { value: 'all' as const, label: tr('全部 {0} 条', [s.entries.length]) }]} />}
+        {!list.length && s.info.datasets.size ? <p className="hint">{tr('活动资料可以在「清单 → 资料」里单独导出。')}</p> : null}
         {!list.length ? <p className="hint">{tr('没有可导出的条目。')}</p> : (
           <>
             <section><h2>{tr('链接')}</h2>
               <p className="hint">{tr('清单内容直接写在链接里，不经过任何服务器。包含编号、名称、优先级、商品、预算、标签和链接，不含图片和访问状态。')}</p>
+              {list.some((e) => e.ref) ? <p className="warn">{tr('有 {0} 条带活动时段。链接里放不下时段与出演者，对方只会看到地点和名称；要完整分享请用下面的文件。', [list.filter((e) => e.ref).length])}</p> : null}
               {isNative ? <p className="hint">{tr('对方打开链接后没有反应时，把整段链接粘贴到「批量导入」即可。')}</p> : null}
               <Switch label={tr('同时包含备注')} checked={notes} onChange={setNotes} />
               {url.length <= QR_LIMIT ? <Qr text={url} /> : <p className="hint">{tr('条目较多，二维码放不下，请用链接或文件分享。')}</p>}
@@ -56,7 +59,7 @@ export function ShareDialog({ ids, all }: { ids?: string[] | undefined; all?: bo
                 {canShareText ? <button type="button" className="btn" onClick={() => void shareText(tr('CMMap 清单'), url)}><Icon name="share" size={18} />{tr('发送')}</button> : null}</div>
             </section>
             <section><h2>{tr('文件')}</h2>
-              <p className="hint">{tr('完整备份，包含图片、备注和访问状态，可在另一台设备上导入。')}</p>
+              <p className="hint">{tr('完整备份，包含图片、备注、访问状态和用到的活动资料，可在另一台设备上导入。')}</p>
               <div className="row"><button type="button" className="btn" onClick={() => void save(false).catch(() => toast(tr('文件没有保存成功')))}><Icon name="import" size={18} />{tr('保存清单文件')}</button>
                 {canShareFile ? <button type="button" className="btn" onClick={() => void save(true).catch(() => toast(tr('文件没有发送成功')))}><Icon name="share" size={18} />{tr('发送文件')}</button> : null}
                 <button type="button" className="btn" onClick={() => void keep(entriesToCsv(list, s.event!), `${base}.csv`, 'text/csv;charset=utf-8').catch(() => toast(tr('文件没有保存成功')))}>{tr('导出 CSV')}</button></div>

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPE } from 'react';
 import { AccessDialog } from './dialogs/AccessDialog.tsx';
 import { EntryEditor } from './dialogs/EntryEditor.tsx';
+import { CoserDialog } from './dialogs/CoserDialog.tsx';
 import { ImportDialog, MergeDialog } from './dialogs/ImportDialog.tsx';
+import { InfoImportDialog, TableDialog } from './dialogs/InfoDialogs.tsx';
 import { LocateDialog } from './dialogs/LocateDialog.tsx';
 import { BuildDialog } from './dialogs/BuildDialog.tsx';
 import { ShareDialog } from './dialogs/ShareDialog.tsx';
@@ -159,8 +161,11 @@ function Dialogs() {
   if (!d) return null;
   switch (d.type) {
     case 'entry': return <EntryEditor key={d.id ?? 'new'} id={d.id} draft={d.draft} />;
-    case 'import': return <ImportDialog initial={d.text} />;
-    case 'merge': return <MergeDialog title={d.title} entries={d.entries} images={d.images} />;
+    case 'import': return <ImportDialog initial={d.text} initialBytes={d.bytes} />;
+    case 'info': return <InfoImportDialog raw={d.raw} title={d.title} />;
+    case 'table': return <TableDialog text={d.text} bytes={d.bytes} title={d.title} />;
+    case 'coser': return <CoserDialog initial={d.text} />;
+    case 'merge': return <MergeDialog title={d.title} entries={d.entries} images={d.images} info={d.info} />;
     case 'share': return <ShareDialog ids={d.ids} all={d.all} />;
     case 'access': return <AccessDialog />;
     case 'locate': return <LocateDialog />;

@@ -1,9 +1,10 @@
 import { tr,
-  buildGuidance, dist, tn, hhmmToMinutes, progressOnPath, solvePlan,
+  buildGuidance, dist, fitWindow, tn, hhmmToMinutes, progressOnPath, solvePlan,
   type Anchor, type Entry, type GuidanceStep, type LevelId, type Path, type PlanInput, type PlanResult, type PlanStop, type Poi, type UserPosition, type Vec2, type VisitStatus,
 } from '@cmmap/core';
 import * as db from './db.ts';
 import { mapRef } from './map/controller.ts';
+import { prerequisites, refPlan } from './info.ts';
 import { isPending } from './packs.ts';
 import { allPois, anchorFor, get, levelName, placeOf, routeOptions, set, setPosition, spaceName, toast, updateEntry, type Leg, type NavState, type PlaceRef, type PlanState, type State } from './store.ts';
 import { defaultDepart, eventNow, fmtMin, toHHMM, toSec } from './time.ts';
@@ -53,6 +54,9 @@ function collect(s: State, day: number) {
     if (e.status !== 'todo' || (e.day != null && e.day !== day) || !s.planConfig.priorities.includes(e.priority)) continue;
     const p = placeOf(s, e);
     if (!p) { excluded.push({ id: e.id, reason: e.code ? '编号在本届地图中不存在' : '没有位置' }); continue; }
+    if (p.noRoute) { excluded.push({ id: e.id, reason: '这个区域没有可靠的通行数据' }); continue; }
+    const why = refPlan(s, e, day)?.why;
+    if (why) { excluded.push({ id: e.id, reason: why }); continue; }
     const booth = e.code ? s.index!.get(e.code)!.booth : null;
     if (booth && !s.index!.isOpenOn(booth, day)) { excluded.push({ id: e.id, reason: '该块当天不设摊' }); continue; }
     const a = anchorFor(s, p.level, p.access);
@@ -62,6 +66,18 @@ function collect(s: State, day: number) {
   return { stops, excluded };
 }
 
+/** 一站的停留与时间限制，规划与推演共用 */
+function stopTimes(s: State, e: Entry, day: number): Pick<PlanStop, 'staySec' | 'openAt' | 'deadline' | 'windows'> {
+  const d = s.event!.days.find((x) => x.id === day)!, booth = e.code ? s.index!.get(e.code)?.booth : undefined, x = refPlan(s, e, day);
+  const hours = booth?.kind === 'corporate' ? d.hours.corporate ?? d.hours.circle : d.hours.circle, close = e.code ? toSec(hours[1]) : 86400;
+  // 只公布了开始时间的，用户同意后从那时起按开放时间安排
+  const first = x && !x.windows.length && x.open.length ? Math.min(...x.open.map((y) => toSec(y.start!))) : 0;
+  return {
+    staySec: (e.stayMin ?? s.settings.defaultStay) * 60, openAt: Math.max(e.code && !x?.windows.length ? toSec(hours[0]) : 0, e.openFrom ? toSec(e.openFrom) : 0, first), deadline: Math.min(e.deadline ? toSec(e.deadline) : 86400, close),
+    ...(x?.windows.length ? { windows: x.windows.map((w) => (w.fixed ? w : { ...w, to: Math.min(w.to, close) })) } : {}),
+  };
+}
+
 let running = 0;
 /**
  * 计算（或重新计算）巡回路线。
@@ -69,7 +85,7 @@ let running = 0;
  */
 export async function computePlan(opts: { keepNext?: boolean; silent?: boolean } = {}): Promise<PlanState | null> {
   const s = get();
-  const { graph, event, day, settings } = s;
+  const { graph, event, day } = s;
   if (!graph || !event) return null;
   const token = ++running;
   const { stops, excluded } = collect(s, day);
@@ -83,7 +99,6 @@ export async function computePlan(opts: { keepNext?: boolean; silent?: boolean }
   const now = defaultDepart(event, day);
   // 已经在路上时一律按现在的时间算
   const departAt = s.planConfig.departAt && !(now.live && s.nav) ? toSec(s.planConfig.departAt) : now.sec;
-  const d = event.days.find((x) => x.id === day)!;
   const o = routeOptions(s);
   const anchors = [a0, ...stops.map((x) => x.a), ...(a1 ? [a1] : [])];
   // 有时段限制的通道（如室外横道）启用时，按时段分别计算耗时矩阵
@@ -93,13 +108,8 @@ export async function computePlan(opts: { keepNext?: boolean; silent?: boolean }
   try {
     const input: PlanInput = {
       stops: stops.map(({ e }, i): PlanStop => {
-        const corp = e.code ? s.index!.get(e.code)!.booth.kind === 'corporate' : false;
-        const hours = corp ? d.hours.corporate ?? d.hours.circle : d.hours.circle;
-        const close = toSec(hours[1]);
-        return {
-          id: e.id, index: i + 1, priority: e.priority, staySec: (e.stayMin ?? settings.defaultStay) * 60,
-          openAt: Math.max(e.code ? toSec(hours[0]) : 0, e.openFrom ? toSec(e.openFrom) : 0), deadline: e.deadline ? Math.min(toSec(e.deadline), e.code ? close : 86400) : e.code ? close : 86400,
-        };
+        const after = prerequisites(s, e);
+        return { id: e.id, index: i + 1, priority: e.priority, ...stopTimes(s, e, day), ...(after.length ? { after } : {}) };
       }),
       regimes, startIndex: 0, endIndex: a1 ? anchors.length - 1 : null, departAt, finishBy: s.planConfig.finishBy ? toSec(s.planConfig.finishBy) : null,
       mode: s.planConfig.mode, budgetMs: stops.length > 60 ? 1500 : 700,
@@ -248,10 +258,11 @@ export function forecast(s: State): { late: string[]; eta: Map<string, number>; 
     const e = s.entries.find((x) => x.id === st.id)!;
     const travel = first && s.nav?.target.kind === 'stop' && s.nav.target.id === st.id && s.nav.path ? s.nav.path.seconds : st.travelSec;
     first = false;
-    t = Math.max(t + travel, st.startAt > st.arriveAt ? st.startAt : 0);
+    const own = stopTimes(s, e, s.plan.day), at = t + travel, fit = own.windows && fitWindow({ id: st.id, index: 0, priority: e.priority, ...own }, at);
+    t = fit ? fit.start : Math.max(at, st.startAt > st.arriveAt ? st.startAt : 0);
     eta.set(st.id, t);
-    if (e.deadline && t > toSec(e.deadline)) late.push(st.id);
-    t += (e.stayMin ?? s.settings.defaultStay) * 60;
+    if ((e.deadline && at > toSec(e.deadline)) || fit === null) late.push(st.id);
+    t = fit ? fit.leave : t + own.staySec;
   }
   const last = left[left.length - 1];
   return { late, eta, delay: last ? (eta.get(last.id) ?? 0) - last.startAt : 0 };

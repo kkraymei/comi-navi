@@ -80,7 +80,24 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
   await tab('路线'); await scan('9config'); await p.locator('.sheet .btn.primary').first().click(); await p.locator('.stops').waitFor(); await scan('10plan');
   await p.getByRole('button', { name: L('开始导航') }).click(); await scan('11nav'); await tab('地图'); await scan('12banner'); await tab('更多'); await scan('13more');
   await p.getByRole('button', { name: L('从官方 PDF 生成地图') }).click(); await modal.locator('.pdfs li').first().waitFor(); await scan('14build'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
-  await p.getByRole('button', { name: L('声明、隐私、数据来源与许可') }).click(); await scan('15about'); await p.locator('.modal-body').evaluate((e) => { for (const d of e.querySelectorAll('details[lang]')) (d as HTMLDetailsElement).open = true; }); await scan('15about-all');
+  await p.getByRole('button', { name: L('声明、隐私、数据来源与许可') }).click(); await scan('15about'); await p.locator('.modal-body').evaluate((e) => { for (const d of e.querySelectorAll('details[lang]')) (d as HTMLDetailsElement).open = true; }); await scan('15about-all'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
+  // 活动资料与 Coser：英文一遍把示例里的中文名换掉，只查界面文字
+  let n = 0;
+  const plain = (v: unknown, k = ''): unknown => (Array.isArray(v) ? v.map((x) => plain(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([q, x]) => [q, plain(x, q)])) : typeof v === 'string' && !['code', 'hallLabel'].includes(k) && /[\u3040-\u30ff\u4e00-\u9fff]/.test(v) ? `Sample ${++n}` : v);
+  const file = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/IMPORT.demo.json'), 'utf8'));
+  const sheet = p.locator('.sheet'), view = (t: string) => sheet.getByRole('radio', { name: L(t), exact: true }).click(), row = (i: number) => sheet.locator('.info-list > li').nth(i);
+  await tab('清单'); await view('活动资料'); await scan('16info-empty'); await view('Coser'); await scan('16coser-empty');
+  await sheet.getByRole('button', { name: L('识别行程'), exact: true }).click();
+  await p.locator('#coser-text').fill(lang === 'en' ? 'Mio Day1 11:00-12:30 East 8 Alice\nDay1 14:00 onwards rooftop\nThanks for all your support' : '星野ミオ 1日目 11:00〜12:30 東8 アリス\n5/1 14時頃から 屋上\n随便一行说明文字'); await p.waitForTimeout(400); await scan('16coser-read');
+  await p.locator('.modal-body').evaluate((e) => e.scrollTo(0, 9999)); await scan('16coser-read2'); await modal.getByRole('button', { name: L('保存 {0} 条', [1]), exact: true }).click(); await modal.waitFor({ state: 'detached' });
+  await view('活动资料'); await sheet.getByRole('button', { name: L('导入'), exact: true }).click();
+  await modal.locator('input[type=file]').first().setInputFiles({ name: 'sample.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(lang === 'en' ? plain(file) : file)) });
+  await modal.locator('.modal-body').getByRole('radio', { name: L('待定位') }).waitFor(); await scan('17preview'); await modal.getByRole('radio', { name: L('待定位') }).click(); await scan('17pending'); await modal.getByRole('button', { name: L('导入 {0} 项', [16]), exact: true }).click(); await modal.waitFor({ state: 'detached' });
+  await scan('17info'); for (let i = await sheet.locator('.info-list > li').count() - 1; i >= 0; i--) await row(i).locator('.info-main').click();
+  await scan('17info-open'); await sheet.locator('.sheet-body').evaluate((e) => e.scrollTo(0, 99999)).catch(() => undefined); await scan('17info-end');
+  await view('Coser'); await scan('17coser'); await row(0).locator('.info-main').click(); await scan('17coser-open');
+  await row(1).getByRole('button').last().click(); await p.waitForTimeout(200);
+  await view('活动资料'); await sheet.getByRole('button', { name: L('导入'), exact: true }).click(); await p.locator('#import-text').fill('date,booth,type,performer,time\n2027-05-01,1112,photo,Test A,15:00-15:30\n2027-05-01,1113,???,Test B,'); await p.waitForTimeout(500); await scan('18table');
 }));
 // 全面屏：刘海、状态栏、手势条占据的区域里不能有按钮
 for (const [name, width, height, i] of [['竖屏', 393, 852, { top: 48, bottom: 24, left: 0, right: 0 }], ['横屏·左', 852, 393, { top: 24, bottom: 16, left: 48, right: 0 }], ['横屏·右', 852, 393, { top: 24, bottom: 16, left: 0, right: 48 }]] as const) {

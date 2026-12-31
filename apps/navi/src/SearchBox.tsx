@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { emptyFilter, filterEntries, normalizeText, tn, tr } from '@cmmap/core';
 import { BoothPicker, reading } from './BoothPicker.tsx';
+import { dayItems, spotSelection } from './info.ts';
 import { mapRef } from './map/controller.ts';
+import { itemText, placeLabel } from './panels/InfoPanel.tsx';
 import { allPois, set, setDay, spaceName, useApp, type Selection } from './store.ts';
 import { Icon, PriorityBadge } from './ui.tsx';
 import { POI_LABEL } from './map/icons.ts';
@@ -21,8 +23,9 @@ export function SearchBox() {
     const has = (name: string) => name.normalize('NFKC').toLowerCase().includes(low) || tn(name).normalize('NFKC').toLowerCase().includes(low);
     const pois = allPois(s).filter((p) => has(p.name) || tr(POI_LABEL[p.kind]).toLowerCase().includes(low) || p.lines?.some((l) => l.toLowerCase() === low)).slice(0, 5).map((p) => ({ key: `p${p.id}`, sel: { type: 'poi', id: p.id } as Selection, title: tn(p.name), sub: `${tr(POI_LABEL[p.kind])} · ${p.level}`, e: null }));
     const spaces = s.venue!.spaces.filter((x) => has(x.name)).slice(0, 3).map((x) => { const n = x.polygon.length; return { key: `s${x.id}`, sel: { type: 'spot', level: x.level, at: [x.polygon.reduce((a, p) => a + p[0], 0) / n, x.polygon.reduce((a, p) => a + p[1], 0) / n] } as Selection, title: tn(x.name), sub: tr('场馆区域 · {0}', [x.level]), e: null }; });
-    return [...mine, ...booths, ...spaces, ...pois].slice(0, 14);
-  }, [q, s.entries, s.index, s.day, s.venue]);
+    const info = low.length > 1 || /[^\x00-\x7f]/.test(low) ? dayItems(s).filter((x) => itemText(x).includes(low)).flatMap((x) => { const sel = spotSelection(x); return sel ? [{ key: `i${x.key}`, sel, title: x.name, sub: [x.coser ? tr('Coser') : tr('活动资料'), placeLabel(x)].join(' · '), e: null }] : []; }).slice(0, 5) : [];
+    return [...mine, ...info, ...booths, ...spaces, ...pois].slice(0, 14);
+  }, [q, s.entries, s.index, s.day, s.venue, s.info]);
   const go = (sel: Selection) => { set({ selection: sel, tab: 'map' }); setOpen(false); input.current?.blur(); requestAnimationFrame(() => mapRef()?.focusSelection(sel)); };
   const show = open && q.trim() !== '';
   return (

@@ -1,4 +1,5 @@
 import { normalizeText } from './booth.ts';
+import { tr } from './i18n.ts';
 import type { EventIndex, ResolveIssue } from './pack.ts';
 import type { Entry, EventPackage, Priority } from './types.ts';
 
@@ -20,8 +21,8 @@ export interface ImportResult {
   ignored: { line: number; raw: string }[];
 }
 
-/** RFC 4180 风格的 CSV/TSV 解析，支持引号内换行 */
-export function parseDelimited(text: string, sep: string): string[][] {
+/** RFC 4180 风格的 CSV/TSV 解析，支持引号内换行。strict：引号没有闭合时报错，而不是把后面的行都并进一格 */
+export function parseDelimited(text: string, sep: string, strict = false): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], cell = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
@@ -35,6 +36,7 @@ export function parseDelimited(text: string, sep: string): string[][] {
       row.push(cell); rows.push(row); row = []; cell = '';
     } else cell += c;
   }
+  if (quoted && strict) throw new Error(tr('CSV 的引号没有闭合，从第 {0} 行开始', [rows.length + 1]));
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
   return rows;
 }

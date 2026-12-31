@@ -6,6 +6,9 @@ import type { Matrix } from './graph.ts';
  */
 export type PlanMode = 'balanced' | 'priority' | 'shortest';
 
+/** 可参加的时段（当天秒数）。fixed：必须在开始前到，并留到结束 */
+export interface PlanWindow { id: string; from: number; to: number; fixed?: boolean; /** 最晚到达 */ arriveBy?: number }
+
 export interface PlanStop {
   id: string;
   /** 在矩阵中的序号 */
@@ -15,6 +18,10 @@ export interface PlanStop {
   /** 开始接待/最晚到达，当天零点起的秒数 */
   openAt?: number;
   deadline?: number;
+  /** 有时段的活动：赶上其中一段即可，停留必须在时段内完成 */
+  windows?: PlanWindow[];
+  /** 必须先完成的站点（例如先领整理券）；不在本次规划里的忽略 */
+  after?: string[];
 }
 
 /** 某一时段内有效的耗时矩阵；from 为当天秒数 */
@@ -37,7 +44,7 @@ export interface PlanInput {
   pinnedFirst?: string | null;
 }
 
-export type SkipReason = 'unreachable' | 'deadline' | 'time-budget';
+export type SkipReason = 'unreachable' | 'deadline' | 'time-budget' | 'window' | 'prerequisite';
 
 export interface PlannedStop {
   id: string;
@@ -46,6 +53,8 @@ export interface PlannedStop {
   leaveAt: number;
   travelSec: number;
   travelMeters: number;
+  /** 安排在哪一段 */
+  window?: string;
 }
 
 export interface PlanResult {
@@ -66,6 +75,19 @@ const EARLY: Record<PlanMode, Record<number, number>> = {
   balanced: { 1: 0.12, 2: 0.03, 3: 0, 4: 0 },
   priority: { 1: 1.2, 2: 0.3, 3: 0.05, 4: 0 },
 };
+
+/** 到达后最早能结束的一段；都赶不上或停留不足时为 null */
+export function fitWindow(s: PlanStop, arrive: number): { start: number; leave: number; window?: string } | null {
+  const ready = s.openAt !== undefined ? Math.max(arrive, s.openAt) : arrive;
+  if (!s.windows) return { start: ready, leave: ready + s.staySec };
+  let best: { start: number; leave: number; window: string } | null = null;
+  for (const w of s.windows) {
+    if (arrive > (w.arriveBy ?? Infinity) || (w.fixed && ready > w.from)) continue;
+    const start = Math.max(ready, w.from), leave = w.fixed ? w.to : start + s.staySec;
+    if (leave <= w.to && (!best || leave < best.leave)) best = { start, leave, window: w.id };
+  }
+  return best;
+}
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -99,9 +121,11 @@ export function solvePlan(input: PlanInput): PlanResult {
   const N = stops.length;
   const pinned = input.pinnedFirst ? stops.findIndex((s) => s.id === input.pinnedFirst) : -1;
 
+  const at0 = new Map(stops.map((s, i) => [s.id, i])), needs = stops.map((s) => (s.after ?? []).map((id) => at0.get(id)).filter((i): i is number => i !== undefined)), ordered = needs.some((x) => x.length);
   /** 按给定顺序模拟行走；赶不上的站点当场跳过。 */
   const simulate = (order: readonly number[], detail?: { stops: PlannedStop[]; skipped: { id: string; reason: SkipReason }[] }) => {
     let t = departAt, pos = startIndex, cost = 0, travel = 0, meters = 0;
+    const done = ordered ? new Set<number>() : null;
     for (let i = 0; i < order.length; i++) {
       const s = stops[order[i]!]!;
       const m = at(t);
@@ -109,8 +133,10 @@ export function solvePlan(input: PlanInput): PlanResult {
       if (d === Infinity) { cost += DROP[s.priority]!; detail?.skipped.push({ id: s.id, reason: 'unreachable' }); continue; }
       const arrive = t + d;
       if (s.deadline !== undefined && arrive > s.deadline) { cost += DROP[s.priority]!; detail?.skipped.push({ id: s.id, reason: 'deadline' }); continue; }
-      const start = s.openAt !== undefined ? Math.max(arrive, s.openAt) : arrive;
-      const leave = start + s.staySec;
+      if (done && needs[order[i]!]!.some((x) => !done.has(x))) { cost += DROP[s.priority]!; detail?.skipped.push({ id: s.id, reason: 'prerequisite' }); continue; }
+      const fit = fitWindow(s, arrive);
+      if (!fit) { cost += DROP[s.priority]!; detail?.skipped.push({ id: s.id, reason: 'window' }); continue; }
+      const { start, leave } = fit;
       if (finishBy != null) {
         const back = endIndex == null ? 0 : at(leave).seconds[s.index * n + endIndex]!;
         if (leave + back > finishBy) { cost += DROP[s.priority]!; detail?.skipped.push({ id: s.id, reason: 'time-budget' }); continue; }
@@ -118,7 +144,8 @@ export function solvePlan(input: PlanInput): PlanResult {
       const dm = m.meters[pos * n + s.index]!;
       travel += d; meters += dm;
       cost += d + (start - arrive) * 0.6 + early[s.priority]! * (start - departAt);
-      detail?.stops.push({ id: s.id, arriveAt: arrive, startAt: start, leaveAt: leave, travelSec: d, travelMeters: dm });
+      detail?.stops.push({ id: s.id, arriveAt: arrive, startAt: start, leaveAt: leave, travelSec: d, travelMeters: dm, ...(fit.window ? { window: fit.window } : {}) });
+      done?.add(order[i]!);
       t = leave; pos = s.index;
     }
     let tail: PlanResult['tail'] = null;
@@ -143,12 +170,12 @@ export function solvePlan(input: PlanInput): PlanResult {
         const s = stops[i]!;
         let c = at(t).seconds[pos * n + s.index]!;
         if (c === Infinity) c = 1e7;
-        c = c * (1 + weight * (s.priority - 1)) + (s.deadline !== undefined ? Math.max(0, s.deadline - t) * 0.02 : 0);
+        c = c * (1 + weight * (s.priority - 1)) + (s.deadline !== undefined ? Math.max(0, s.deadline - t) * 0.02 : 0) + (s.windows ? Math.max(0, Math.min(...s.windows.map((w) => (w.to > t ? w.from : t + 1e6))) - t) : 0);
         if (c < bc) { bc = c; best = i; }
       }
       const s = stops[best]!;
       const d = at(t).seconds[pos * n + s.index]!;
-      if (d < Infinity) t += d + s.staySec;
+      if (d < Infinity) t = fitWindow(s, t + d)?.leave ?? t + d;
       pos = s.index;
       left.delete(best); out.push(best);
     }

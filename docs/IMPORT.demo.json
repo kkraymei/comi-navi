@@ -1,0 +1,507 @@
+{
+  "format": "cmmap.import",
+  "schema": 1,
+  "eventId": "demo",
+  "timezone": "Asia/Tokyo",
+  "datasetId": "demo.synthetic",
+  "revision": 1,
+  "generatedAt": "2027-04-20T12:00:00+09:00",
+  "sources": [
+    {
+      "id": "src-notice",
+      "title": "虚构示例公告（非真实展会）",
+      "kind": "user",
+      "retrievedAt": "2027-04-20T12:00:00+09:00"
+    },
+    {
+      "id": "src-repost",
+      "title": "虚构示例转述",
+      "kind": "secondary",
+      "retrievedAt": "2027-04-20T12:00:00+09:00"
+    }
+  ],
+  "places": [
+    {
+      "id": "corp-1111",
+      "name": "示例企业甲",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "locator": {
+        "kind": "corporate",
+        "code": "企業-1111",
+        "hallLabel": "西4"
+      },
+      "dates": [
+        "2027-05-01",
+        "2027-05-02",
+        "2027-05-03"
+      ],
+      "organizer": "示例企业甲",
+      "works": [
+        "虚构作品一"
+      ]
+    },
+    {
+      "id": "circle-a",
+      "name": "虚构社团",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "locator": {
+        "kind": "circle",
+        "code": "東ア-14a"
+      },
+      "dates": [
+        "2027-05-01"
+      ]
+    },
+    {
+      "id": "cosplay-hall",
+      "name": "东8 Cosplay 区",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "locator": {
+        "kind": "zone",
+        "spaceId": "e8",
+        "hallLabel": "東8"
+      },
+      "dates": [
+        "2027-05-01",
+        "2027-05-02",
+        "2027-05-03"
+      ]
+    },
+    {
+      "id": "roof",
+      "name": "屋顶摄影区",
+      "confidence": "tentative",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "locator": {
+        "kind": "zone",
+        "spaceId": "rooftop"
+      },
+      "dates": [
+        "2027-05-01",
+        "2027-05-02",
+        "2027-05-03"
+      ]
+    },
+    {
+      "id": "hall-mismatch",
+      "name": "馆号写错的示例",
+      "confidence": "tentative",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "locator": {
+        "kind": "corporate",
+        "code": "企業-1114",
+        "hallLabel": "南3"
+      },
+      "dates": [
+        "2027-05-01"
+      ]
+    }
+  ],
+  "activities": [
+    {
+      "id": "photo-corp",
+      "name": "企业甲摄影会",
+      "kind": "photo",
+      "placeId": "corp-1111",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [
+        {
+          "name": "示例出演者甲",
+          "role": "虚构角色A",
+          "kind": "official_coser",
+          "sourceIds": [
+            "src-notice"
+          ]
+        },
+        {
+          "name": "示例出演者乙",
+          "role": "虚构角色B",
+          "kind": "official_coser",
+          "sourceIds": [
+            "src-notice"
+          ],
+          "sessionIds": [
+            "pm"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "am",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "11:30",
+          "end": "12:00",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        },
+        {
+          "id": "pm",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "14:30",
+          "end": "15:00",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ],
+          "arrivalBy": "14:40"
+        }
+      ],
+      "visitRule": "any_one",
+      "requirements": [
+        "每人限拍一轮"
+      ],
+      "relatedActivityIds": [
+        "ticket-corp"
+      ],
+      "works": [
+        "虚构作品一"
+      ]
+    },
+    {
+      "id": "ticket-corp",
+      "name": "摄影会整理券",
+      "kind": "ticket",
+      "placeId": "corp-1111",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [],
+      "sessions": [
+        {
+          "id": "open",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "10:30",
+          "end": "11:20",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one"
+    },
+    {
+      "id": "stage",
+      "name": "新作舞台",
+      "kind": "stage",
+      "placeId": "corp-1111",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [
+        {
+          "name": "示例主持",
+          "kind": "speaker",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "one",
+          "date": "2027-05-01",
+          "kind": "fixed",
+          "start": "13:00",
+          "end": "13:40",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one"
+    },
+    {
+      "id": "giveaway",
+      "name": "限定扇子派发",
+      "kind": "distribution",
+      "placeId": "circle-a",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [],
+      "sessions": [
+        {
+          "id": "first",
+          "date": "2027-05-01",
+          "kind": "start_only",
+          "start": "12:00",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one"
+    },
+    {
+      "id": "cos-1",
+      "name": "示例 Coser 甲（虚构角色C）",
+      "kind": "photo",
+      "placeId": "cosplay-hall",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [
+        {
+          "name": "示例 Coser 甲",
+          "role": "虚构角色C",
+          "kind": "community_coser",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "d1",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "11:00",
+          "end": "13:00",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        },
+        {
+          "id": "d2",
+          "date": "2027-05-02",
+          "kind": "range",
+          "start": "13:00",
+          "end": "15:00",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one",
+      "works": [
+        "虚构作品二"
+      ]
+    },
+    {
+      "id": "cos-2",
+      "name": "示例 Coser 乙（虚构角色D）",
+      "kind": "photo",
+      "placeId": "cosplay-hall",
+      "confidence": "tentative",
+      "state": "active",
+      "sourceIds": [
+        "src-repost"
+      ],
+      "participants": [
+        {
+          "name": "示例 Coser 乙",
+          "role": "虚构角色D",
+          "kind": "community_coser",
+          "sourceIds": [
+            "src-repost"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "d1",
+          "date": "2027-05-01",
+          "kind": "start_only",
+          "start": "12:30",
+          "confidence": "tentative",
+          "state": "active",
+          "sourceIds": [
+            "src-repost"
+          ]
+        }
+      ],
+      "visitRule": "any_one"
+    },
+    {
+      "id": "cos-3",
+      "name": "示例 Coser 丙（虚构角色E）",
+      "kind": "photo",
+      "placeId": "roof",
+      "confidence": "tentative",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [
+        {
+          "name": "示例 Coser 丙",
+          "role": "虚构角色E",
+          "kind": "guest_coser",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "d1",
+          "date": "2027-05-01",
+          "kind": "unknown",
+          "confidence": "unknown",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one"
+    },
+    {
+      "id": "cancelled",
+      "name": "已取消的签名会",
+      "kind": "signing",
+      "placeId": "corp-1111",
+      "confidence": "confirmed",
+      "state": "cancelled",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [],
+      "sessions": [
+        {
+          "id": "x",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "15:00",
+          "end": "15:30",
+          "confidence": "confirmed",
+          "state": "cancelled",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one"
+    }
+  ],
+  "materials": [
+    {
+      "id": "bag",
+      "name": "企业甲纸袋",
+      "kind": "freebie",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "offers": [
+        {
+          "id": "free",
+          "placeId": "corp-1111",
+          "method": "free",
+          "availability": "announced",
+          "limitPerPerson": 1,
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acrylic",
+      "name": "消费特典亚克力牌",
+      "kind": "bonus",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "offers": [
+        {
+          "id": "spend",
+          "placeId": "corp-1111",
+          "method": "gift_with_purchase",
+          "minSpend": {
+            "currency": "JPY",
+            "amount": 3000
+          },
+          "conditions": [
+            "单笔消费满 3000 日元（含税）"
+          ],
+          "availability": "announced",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "poster",
+      "name": "首日海报",
+      "kind": "merchandise",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "offers": [
+        {
+          "id": "buy",
+          "placeId": "circle-a",
+          "method": "purchase",
+          "price": {
+            "currency": "JPY",
+            "amount": 800
+          },
+          "availability": "sold_out",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ]
+    }
+  ]
+}

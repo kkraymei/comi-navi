@@ -5,9 +5,11 @@ import { arrive, clearPlan, computePlan, defaultStart, finishStop, forecast, gat
 import { allPois, conditionList, conditionOn, get, placeOf, savePlanConfig, saveSettings, set, useApp, type PlaceRef } from '../store.ts';
 import { onRoutingChanged } from '../plan.ts';
 import { defaultDepart, fmtMeters, fmtMin, toHHMM } from '../time.ts';
+import { refTime } from './InfoPanel.tsx';
 import { Chip, Field, Group, Icon, IconButton, PriorityBadge, PRIORITY_VAR, Segmented, Switch, type IconName } from '../ui.tsx';
 
-const REASON: Record<SkipReason, string> = { unreachable: '按当前通行条件无法到达', deadline: '赶不上截止时间', 'time-budget': '超出结束时间' };
+const REASON: Record<SkipReason, string> = {
+  window: '赶不上活动时段，或停留时间不够', prerequisite: '前面要先完成的一项没有排上', unreachable: '按当前通行条件无法到达', deadline: '赶不上截止时间', 'time-budget': '超出结束时间' };
 const STEP_ICON: Record<string, IconName> = { back: 'back2' };
 
 function PlaceSelect({ label, value, onChange, end }: { label: string; value: PlaceRef | null; onChange: (v: PlaceRef | null) => void; end?: boolean }) {
@@ -93,7 +95,7 @@ function NavView() {
       {from ? <p className="hint">{tr('从 {0} 出发', [tn(from.label)])}</p> : null}
       {gate ? <p className="warn">{tn(gate.note!)}</p> : null}
       {!s.position && !from ? <button type="button" className="notice" onClick={() => set({ dialog: { type: 'locate' } })}><Icon name="gps" size={18} />{tr('还没有定位，路线从默认起点算起。点此输入附近的摊位编号')}</button> : null}
-      {e?.deadline && eta !== undefined && f.late.includes(e.id) ? <p className="warn">{tr('预计赶不上 {0} 的截止时间。', [e.deadline])}</p> : null}
+      {e && eta !== undefined && f.late.includes(e.id) ? <p className="warn">{e.deadline ? tr('预计赶不上 {0} 的截止时间。', [e.deadline]) : tr('预计赶不上活动时段（{0}）。', [refTime(s, e)])}</p> : null}
       <ol className="steps">
         {(all ? steps : steps.slice(0, 2)).map((st, i) => (
           <li key={i}><button type="button" onClick={() => mapRef()?.flyTo(st.level, st.at, 18.4)}><Icon name={(STEP_ICON[st.kind] ?? st.kind) as IconName} size={20} /><span>{st.text}</span></button></li>
@@ -152,7 +154,7 @@ export function PlanPanel() {
                   <p className="leg">{fmtMeters(st.travelMeters)} · {fmtMin(st.travelSec)}{via ? ` · ${via}` : ''}{st.startAt > st.arriveAt + 60 ? tr(' · 等待 {0}', [fmtMin(st.startAt - st.arriveAt)]) : ''}</p>
                   <button type="button" className="stop" onClick={() => { const p = placeOf(s, e); if (p) mapRef()?.flyTo(p.level, p.at); }}>
                     <span className="order" style={{ background: done ? 'var(--done)' : PRIORITY_VAR[e.priority] }}>{done ? <Icon name="check" size={14} /> : i + 1}</span>
-                    <span className="grow"><b className="code">{e.code ?? tr('标记')}</b> {e.name}{f.late.includes(e.id) ? <em className="late">{tr('可能赶不上 {0}', [e.deadline])}</em> : null}</span>
+                    <span className="grow"><b className="code">{e.code ?? tr('标记')}</b> {e.name}{f.late.includes(e.id) ? <em className="late">{e.deadline ? tr('可能赶不上 {0}', [e.deadline]) : tr('可能赶不上活动时段')}</em> : refTime(s, e) ? <small className="when">{refTime(s, e)}</small> : null}</span>
                     <time>{toHHMM(done ? st.arriveAt : f.eta.get(st.id) ?? st.arriveAt)}</time>
                   </button>
                   {!done && !cur ? <IconButton icon="nav" label={tr('直接前往 {0}', [e.code ?? e.name])} onClick={() => startStop(e.id)} /> : null}

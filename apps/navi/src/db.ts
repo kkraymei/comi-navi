@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Entry, EventPackage, VenuePackage } from '@cmmap/core';
+import type { Entry, EventPackage, InfoBatch, InfoStore, VenuePackage } from '@cmmap/core';
 import type { MapProject } from '@cmmap/mapkit';
 
 export interface ImageRecord { id: string; blob: Blob; width: number; height: number; createdAt: number }
@@ -54,4 +54,9 @@ export const putPack = async (r: PackRecord): Promise<void> => { await (await db
 export const removePack = async (key: string): Promise<void> => (await db()).delete('packs', key);
 
 export const getKv = async <T>(key: string): Promise<T | undefined> => (await (await db()).get('kv', key)) as T | undefined;
+/** 资料与导入记录一起写，中途失败两者都不变 */
+export async function putInfo(eventId: string, info: InfoStore, log: InfoBatch[]): Promise<void> {
+  const tx = (await db()).transaction('kv', 'readwrite');
+  await Promise.all([tx.store.put(info, `info:${eventId}`), tx.store.put(log, `infoLog:${eventId}`), tx.done]);
+}
 export const setKv = async (key: string, value: unknown): Promise<void> => { await (await db()).put('kv', value, key); };

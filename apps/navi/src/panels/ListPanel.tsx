@@ -4,10 +4,11 @@ import {
   type Entry, type EntryFilter, type EntrySort, type Priority, type VisitStatus,
 } from '@cmmap/core';
 import { mapRef } from '../map/controller.ts';
-import { deleteEntries, pickSpot, placeOf, saveEntries, set, spaceName, updateEntry, useApp } from '../store.ts';
+import { deleteEntries, pickSpot, placeOf, saveEntries, set, setDay, spaceName, updateEntry, useApp, type ListView } from '../store.ts';
 import { isPending } from '../packs.ts';
 import { yen } from '../time.ts';
-import { Chip, Icon, IconButton, PriorityBadge, PRIORITY_VAR } from '../ui.tsx';
+import { Chip, Icon, IconButton, PriorityBadge, PRIORITY_VAR, Segmented } from '../ui.tsx';
+import { CoserView, InfoView, refTime } from './InfoPanel.tsx';
 
 const toggle = <T,>(a: T[], v: T): T[] => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]);
 
@@ -38,7 +39,30 @@ function FilterPanel({ f, set: put }: { f: EntryFilter; set: (p: Partial<EntryFi
 
 const SORTS: { value: EntrySort; label: string }[] = [{ value: 'priority', label: '按优先级' }, { value: 'code', label: '按编号' }, { value: 'deadline', label: '按截止时间' }, { value: 'updated', label: '最近修改' }];
 
+const VIEWS: { value: ListView; label: string }[] = [{ value: 'list', label: '我的清单' }, { value: 'coser', label: 'Coser' }, { value: 'info', label: '活动资料' }];
+/** 清单页：自己的清单、Coser 在场时间、活动资料 */
 export function ListPanel() {
+  const s = useApp((x) => x), v = s.listView;
+  return (
+    <div className="panel">
+      <header className="panel-head">
+        <h1>{tr('清单')}</h1>
+        {v === 'coser' ? <button type="button" className="btn primary" onClick={() => set({ dialog: { type: 'coser' } })}><Icon name="plus" size={18} />{tr('识别行程')}</button> : v === 'info' ? <button type="button" className="btn primary" onClick={() => set({ dialog: { type: 'import' } })}><Icon name="import" size={18} />{tr('导入')}</button> : (
+          <>
+            <IconButton icon="import" label={tr('批量导入')} onClick={() => set({ dialog: { type: 'import' } })} />
+            <IconButton icon="share" label={tr('导出与分享')} onClick={() => set({ dialog: { type: 'share' } })} />
+            <button type="button" className="btn primary" onClick={() => set({ dialog: { type: 'entry', id: null } })}><Icon name="plus" size={18} />{tr('添加')}</button>
+          </>
+        )}
+      </header>
+      <Segmented<ListView> label={tr('显示哪一类')} value={v} onChange={(listView) => set({ listView })} options={VIEWS.map((o) => ({ value: o.value, label: tr(o.label) }))} />
+      {v !== 'list' && s.event!.days.length > 1 ? <Segmented label={tr('展会日期')} value={s.day} onChange={setDay} options={s.event!.days.map((d) => ({ value: d.id, label: tn(d.label) }))} /> : null}
+      {v === 'coser' ? <CoserView /> : v === 'info' ? <InfoView /> : <MyList />}
+    </div>
+  );
+}
+
+function MyList() {
   const s = useApp((x) => x);
   const list = useVisible();
   const [open, setOpen] = useState(false);
@@ -50,13 +74,7 @@ export function ListPanel() {
   const chosen = picked ? list.filter((e) => picked.has(e.id)) : [];
   const batch = (patch: Partial<Entry>) => { void saveEntries(chosen.map((e) => ({ ...e, ...patch, updatedAt: Date.now() }))); setPicked(null); };
   return (
-    <div className="panel">
-      <header className="panel-head">
-        <h1>{tr('清单')}</h1>
-        <IconButton icon="import" label={tr('批量导入')} onClick={() => set({ dialog: { type: 'import' } })} />
-        <IconButton icon="share" label={tr('导出与分享')} onClick={() => set({ dialog: { type: 'share' } })} />
-        <button type="button" className="btn primary" onClick={() => set({ dialog: { type: 'entry', id: null } })}><Icon name="plus" size={18} />{tr('添加')}</button>
-      </header>
+    <>
       <div className="toolbar">
         <label className="search-inline"><Icon name="search" size={18} /><input type="search" aria-label={tr('筛选清单')} placeholder={tr('名称、编号、标签')} value={f.text} onChange={(e) => put({ text: e.target.value })} /></label>
         <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="filter" size={18} /><span>{tr('筛选')}</span>{active ? <span className="count">{active}</span> : null}</button>
@@ -97,7 +115,7 @@ export function ListPanel() {
                 <PriorityBadge p={e.priority} done={dn} />
                 <span className="grow">
                   <span className="line1"><b className="code">{e.code ?? tr('标记')}</b><span className="name">{e.name}</span></span>
-                  <span className="line2">{[p ? (p.space ? spaceName(s, p.space) : tr('自定义 · {0}', [p.level])) : isPending(s.event!) ? tr('还没有地图') : tr('编号无效'), e.day == null ? tr('不限日期') : null, e.deadline ? tr('{0} 前', [e.deadline]) : null, e.items.length ? tr('{0}/{1} 件', [e.items.filter((i) => i.status === 'bought').length, e.items.length]) : null, plannedCost(e) ? yen(plannedCost(e)) : null, e.images.length ? tr('{0} 图', [e.images.length]) : null, dn ? tr(STATUS_LABEL[e.status]) : null].filter(Boolean).join(' · ')}</span>
+                  <span className="line2">{[p ? (p.space ? spaceName(s, p.space) : tr('自定义 · {0}', [p.level])) : isPending(s.event!) ? tr('还没有地图') : tr('编号无效'), e.day == null ? tr('不限日期') : null, refTime(s, e), e.deadline ? tr('{0} 前', [e.deadline]) : null, e.items.length ? tr('{0}/{1} 件', [e.items.filter((i) => i.status === 'bought').length, e.items.length]) : null, plannedCost(e) ? yen(plannedCost(e)) : null, e.images.length ? tr('{0} 图', [e.images.length]) : null, dn ? tr(STATUS_LABEL[e.status]) : null].filter(Boolean).join(' · ')}</span>
                 </span>
               </button>
               {!picked ? <IconButton icon="check" label={dn ? tr('改回未访问') : tr('标为已购入')} active={dn} className="tick-btn" onClick={() => void updateEntry(e.id, { status: dn ? 'todo' : 'bought' })} /> : null}
@@ -105,6 +123,6 @@ export function ListPanel() {
           );
         })}
       </ul>
-    </div>
+    </>
   );
 }

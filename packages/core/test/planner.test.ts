@@ -37,6 +37,25 @@ describe('路线求解', () => {
     expect(r.skipped).toEqual([{ id: 's7', reason: 'deadline' }]);
     for (const x of r.stops) { const q = s.find((y) => y.id === x.id)!; if (q.deadline) expect(x.arriveAt).toBeLessThanOrEqual(q.deadline); }
   });
+  it('有时段的活动：停留必须在时段内完成，固定场次要在开始前到并留到结束', () => {
+    const w = (from: number, to: number, more = {}) => ({ windows: [{ id: 'w', from, to, ...more }] });
+    const s = stops(10, (i) => (i === 4 ? { ...w(37_000, 37_600), staySec: 300, priority: 1 } : i === 6 ? { ...w(38_400, 39_000, { fixed: true, arriveBy: 38_200 }), priority: 1 } : i === 8 ? { ...w(37_000, 37_200), staySec: 600 } : {}));
+    for (let k = 0; k < 12; k++) for (const mode of ['shortest', 'balanced', 'priority'] as const) {
+      const r = solvePlan(base(field(11, 300 + k), s, { mode })), at = (id: string) => r.stops.find((x) => x.id === id)!;
+      expect(r.skipped).toEqual([{ id: 's8', reason: 'window' }]);
+      expect(at('s4').startAt).toBeGreaterThanOrEqual(37_000);
+      expect(at('s4').leaveAt).toBeLessThanOrEqual(37_600);
+      expect(at('s6')).toMatchObject({ startAt: 38_400, leaveAt: 39_000, window: 'w' });
+      expect(at('s6').arriveAt).toBeLessThanOrEqual(38_200);
+    }
+  });
+  it('任选一场：前一场撞时间就改去后一场；要先做的事一定排在前面', () => {
+    const d = field(7, 77), s = stops(6, (i) => (i === 1 ? { windows: [{ id: 'a', from: 37_000, to: 37_600, fixed: true }], priority: 1 } : i === 2 ? { windows: [{ id: 'a', from: 37_000, to: 37_600, fixed: true }, { id: 'b', from: 39_000, to: 39_600, fixed: true }] } : i === 3 ? { after: ['s6', 'gone'] } : {}));
+    const r = solvePlan(base(d, s)), ids = r.stops.map((x) => x.id);
+    expect(r.skipped).toEqual([]);
+    expect(r.stops.find((x) => x.id === 's2')!.window).toBe('b');
+    expect(ids.indexOf('s6')).toBeLessThan(ids.indexOf('s3'));
+  });
   it('总时间不够时先舍弃低优先级，并预留到终点的时间', () => {
     const d = field(13, 33), s = stops(12, (i) => ({ priority: (i <= 3 ? 1 : i <= 6 ? 2 : 4) as 1 }));
     const r = solvePlan(base(d, s, { mode: 'balanced', endIndex: 0, finishBy: 36_000 + 1900 }));

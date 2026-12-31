@@ -2,7 +2,8 @@ import { tr } from './i18n.ts';
 import { deflateSync, inflateSync, strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { isFormat, type Format } from './format.ts';
 import { createEntry, newId } from './entries.ts';
-import type { Entry, Priority } from './types.ts';
+import type { ExchangeFile } from './exchange.ts';
+import type { Entry, InfoRef, Priority } from './types.ts';
 
 export interface ListFile {
   format: Format<'list'>;
@@ -17,6 +18,8 @@ export interface ListBundle {
   list: ListFile;
   /** 图片 id → 文件内容 */
   images: Map<string, { type: string; data: Uint8Array }>;
+  /** 条目引用的活动资料，放在压缩包的 info/ 里；旧版应用会忽略 */
+  info?: ExchangeFile[];
 }
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -25,6 +28,7 @@ const MIME: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(
 /** 完整导出：zip 内含 list.json 与 images/ */
 export function encodeBundle(b: ListBundle): Uint8Array {
   const files: Record<string, Uint8Array> = { 'list.json': strToU8(JSON.stringify(b.list, null, 1)) };
+  b.info?.forEach((f, i) => { files[`info/${i + 1}.json`] = strToU8(JSON.stringify(f)); });
   for (const [id, img] of b.images) files[`images/${id}.${EXT[img.type] ?? 'bin'}`] = img.data;
   return zipSync(files, { level: 6 });
 }
@@ -69,11 +73,19 @@ export function sanitizeList(raw: unknown): ListFile {
   };
 }
 
+const REF_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/;
+function infoRef(v: unknown): InfoRef | null {
+  const r = v as Partial<InfoRef> | null | undefined, id = (x: unknown): x is string => typeof x === 'string' && REF_ID.test(x);
+  if (!r || !id(r.dataset) || !id(r.id) || !['place', 'activity', 'material'].includes(r.type as string)) return null;
+  return { dataset: r.dataset, type: r.type!, id: r.id, ...(Array.isArray(r.sessions) ? { sessions: r.sessions.filter(id).slice(0, 100) } : {}), ...(id(r.offer) ? { offer: r.offer } : {}), ...(r.anytime === true ? { anytime: true } : {}) };
+}
+
 export function sanitizeEntry(v: unknown, eventId: string): Entry {
   const e = (v ?? {}) as Record<string, unknown>;
   const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x.slice(0, 200) : []);
   const spot = e.spot as { level?: unknown; at?: unknown } | null | undefined;
   const at = Array.isArray(spot?.at) && spot.at.length === 2 && spot.at.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (spot.at as [number, number]) : null;
+  const ref = infoRef(e.ref);
   const status = ['todo', 'visited', 'bought', 'soldout', 'skipped'].includes(e.status as string) ? (e.status as Entry['status']) : 'todo';
   return createEntry(eventId, {
     id: str(e.id, 64) || newId(),
@@ -97,6 +109,7 @@ export function sanitizeEntry(v: unknown, eventId: string): Entry {
     status,
     tags: arr(e.tags).map((t) => str(t, 40)).filter(Boolean),
     ...(e.note ? { note: str(e.note, 4000) } : {}),
+    ...(ref ? { ref } : {}),
     openFrom: time(e.openFrom), deadline: time(e.deadline), stayMin: numOr(e.stayMin),
     createdAt: numOr(e.createdAt) ?? Date.now(), updatedAt: numOr(e.updatedAt) ?? Date.now(),
   });
@@ -154,7 +167,7 @@ export type MergeMode = 'keep' | 'overwrite' | 'both';
 
 /** 分享链接里的坐标精确到 0.1 米；查重先取到同样的精度，否则 12.46 与 12.5 会落到不同的整米 */
 const share10 = (n: number) => Math.round(n * 10) / 10;
-const keyOf = (e: Entry) => (e.code ? `${e.day ?? 0}|${e.code}` : e.spot ? `${e.day ?? 0}|${e.spot.level}|${e.spot.at.map((n) => Math.round(share10(n))).join()}|${e.name}` : `id|${e.id}`);
+const keyOf = (e: Entry) => (e.ref ? `ref|${e.day ?? 0}|${e.ref.dataset}|${e.ref.type}|${e.ref.id}|${e.ref.sessions?.join() ?? ''}|${e.ref.offer ?? ''}` : e.code ? `${e.day ?? 0}|${e.code}` : e.spot ? `${e.day ?? 0}|${e.spot.level}|${e.spot.at.map((n) => Math.round(share10(n))).join()}|${e.name}` : `id|${e.id}`);
 
 export interface MergePreview { added: Entry[]; conflicts: { mine: Entry; theirs: Entry }[] }
 

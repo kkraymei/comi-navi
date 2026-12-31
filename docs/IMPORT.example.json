@@ -1,0 +1,249 @@
+{
+  "format": "cmmap.import",
+  "schema": 1,
+  "eventId": "example-2026",
+  "timezone": "Asia/Tokyo",
+  "datasetId": "demo.synthetic",
+  "revision": 1,
+  "generatedAt": "2026-12-31T00:00:00+09:00",
+  "sources": [
+    {
+      "id": "src-1",
+      "title": "虚构示例公告（非真实展会）",
+      "kind": "user",
+      "retrievedAt": "2026-12-31T00:00:00+09:00"
+    }
+  ],
+  "places": [
+    {
+      "id": "booth-1",
+      "name": "示例企业",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "dates": [
+        "2026-12-31"
+      ],
+      "locator": {
+        "kind": "corporate",
+        "code": "企業-1111",
+        "hallLabel": "西3"
+      }
+    },
+    {
+      "id": "roof",
+      "name": "示例屋顶摄影区",
+      "confidence": "tentative",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "dates": [
+        "2026-12-31"
+      ],
+      "locator": {
+        "kind": "zone",
+        "spaceId": "rooftop"
+      }
+    },
+    {
+      "id": "circle-2",
+      "name": "虚构社团",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "dates": [
+        "2026-12-30"
+      ],
+      "locator": {
+        "kind": "circle",
+        "code": "西め-34ab"
+      }
+    }
+  ],
+  "activities": [
+    {
+      "id": "photo-1",
+      "name": "示例角色摄影会",
+      "kind": "photo",
+      "placeId": "booth-1",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "participants": [
+        {
+          "name": "示例出演者甲",
+          "role": "虚构角色A",
+          "kind": "official_coser",
+          "sourceIds": [
+            "src-1"
+          ]
+        },
+        {
+          "name": "示例出演者乙",
+          "role": "虚构角色B",
+          "kind": "official_coser",
+          "sourceIds": [
+            "src-1"
+          ],
+          "sessionIds": [
+            "photo-b"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "photo-a",
+          "date": "2026-12-31",
+          "kind": "range",
+          "start": "14:30",
+          "end": "14:45",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-1"
+          ]
+        },
+        {
+          "id": "photo-b",
+          "date": "2026-12-31",
+          "kind": "start_only",
+          "start": "15:30",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-1"
+          ]
+        }
+      ],
+      "visitRule": "any_one",
+      "relatedActivityIds": [
+        "ticket-1"
+      ]
+    },
+    {
+      "id": "ticket-1",
+      "name": "摄影会整理券领取",
+      "kind": "ticket",
+      "placeId": "booth-1",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "participants": [],
+      "sessions": [
+        {
+          "id": "ticket-a",
+          "date": "2026-12-31",
+          "kind": "start_only",
+          "start": "10:30",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-1"
+          ],
+          "note": "数量有限，发完即止"
+        }
+      ],
+      "visitRule": "any_one"
+    },
+    {
+      "id": "roof-photo",
+      "name": "示例公开屋顶摄影计划",
+      "kind": "photo",
+      "placeId": "roof",
+      "confidence": "tentative",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "participants": [
+        {
+          "name": "示例出演者丙",
+          "kind": "community_coser",
+          "sourceIds": [
+            "src-1"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "roof-a",
+          "date": "2026-12-31",
+          "kind": "unknown",
+          "confidence": "tentative",
+          "state": "active",
+          "sourceIds": [
+            "src-1"
+          ],
+          "note": "拟午后，未公布确切时间"
+        }
+      ],
+      "visitRule": "any_one"
+    }
+  ],
+  "materials": [
+    {
+      "id": "card-1",
+      "name": "示例签名明信片",
+      "kind": "freebie",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "offers": [
+        {
+          "id": "card-offer",
+          "activityId": "photo-1",
+          "method": "ticket",
+          "conditions": [
+            "需提前领取整理券",
+            "数量有限，随机图案"
+          ],
+          "availability": "announced",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "book-1",
+      "name": "虚构社团写真集",
+      "kind": "merchandise",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "offers": [
+        {
+          "id": "book-offer",
+          "placeId": "circle-2",
+          "method": "purchase",
+          "price": {
+            "currency": "JPY",
+            "amount": 1500
+          },
+          "limitPerPerson": 1,
+          "availability": "announced",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-1"
+          ]
+        }
+      ]
+    }
+  ]
+}

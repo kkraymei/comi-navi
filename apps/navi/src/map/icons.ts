@@ -46,6 +46,17 @@ export function poiImage(kind: PoiKind): ImageData {
   g.fillText(text, w / 2, h / 2 + 1);
   return g.getImageData(0, 0, (w + 4) * R, (h + 4) * R);
 }
+/** 活动资料：圆形标记，与清单的水滴形、设施的方形字块区分开 */
+export const INFO_PIN = { coser: '#b8336a', activity: '#7a3fb5', material: '#a8590c', place: '#4d5666' } as const;
+const INFO_MARK: Record<keyof typeof INFO_PIN, string> = { coser: 'M5.500 9.500h2.700l1.300-2h5l1.300 2h2.700v8.500h-13zM12 11.200a2.400 2.400 0 1 0 0 4.800 2.400 2.400 0 0 0 0-4.800z', activity: 'M7.500 7h9v10.500h-9zM7.500 10.200h9M10 5.800v2.200M14 5.800v2.200', material: 'M6.500 9.500h11v8h-11zM6.500 12.300h11M12 9.500v8M12 9.500c-3.500 0-3.500-3.200-1.600-3.200 1.200 0 1.600 1.800 1.600 3.200 0-1.400.4-3.200 1.600-3.200 1.900 0 1.900 3.200-1.600 3.200', place: 'M7 17.500V10l5-3.500 5 3.500v7.500zM10.500 17.500v-4h3v4' };
+export function infoImage(kind: keyof typeof INFO_PIN): ImageData {
+  const { g } = canvas(28 * R, 28 * R);
+  g.scale(R, R); g.translate(2, 2);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(12, 12, 13, 0, 7); g.fill();
+  g.fillStyle = INFO_PIN[kind]; g.beginPath(); g.arc(12, 12, 11.300, 0, 7); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 1.500; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(INFO_MARK[kind]));
+  return g.getImageData(0, 0, 28 * R, 28 * R);
+}
 /** 摊位标记：水滴形，尖端指向摊位 */
 export function pinImage(color: string, done: boolean, dot = false): ImageData {
   const { g } = canvas(30 * R, 38 * R);

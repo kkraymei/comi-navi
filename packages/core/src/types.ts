@@ -289,6 +289,19 @@ export interface ExternalLink {
   label?: string;
 }
 
+/** 清单条目对应的活动资料（见 info.ts）。时间与地点以资料为准，个人状态留在条目里 */
+export interface InfoRef {
+  dataset: string;
+  type: 'place' | 'activity' | 'material';
+  id: string;
+  /** 只要其中这几场；省略表示任选一场 */
+  sessions?: string[];
+  /** 物料的哪一种领取方式 */
+  offer?: string;
+  /** 时间没有公布，用户同意按开放时间安排 */
+  anytime?: boolean;
+}
+
 export interface Entry {
   id: string;
   eventId: string;
@@ -314,6 +327,7 @@ export interface Entry {
   deadline?: string | null;
   /** 预计停留分钟（含排队） */
   stayMin?: number | null;
+  ref?: InfoRef;
   createdAt: number;
   updatedAt: number;
 }
