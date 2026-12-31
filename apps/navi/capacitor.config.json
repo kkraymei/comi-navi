@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.kkraymei.cominavi",
+  "appName": "CMMap",
+  "webDir": "dist",
+  "backgroundColor": "#ffffff",
+  "server": { "errorPath": "unsupported.html" },
+  "android": { "path": "../android", "minWebViewVersion": 105, "allowMixedContent": false },
+  "plugins": { "SystemBars": { "initialViewportFitValueHint": "cover" } }
+}

@@ -1,0 +1,38 @@
+name: 发布
+# npm run release 先把已签名的安装包推到临时分支 assets/<标签>，再推标签触发这里。
+# 签名密钥始终留在本机，这里只核对签名、建立 Release，然后删除临时分支。
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+env:
+  CERT_SHA256: e71bf3579ee6f9b317421ba81f96bca04addd1a514165bcb803f058feb33a378
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 取安装包并核对
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$(jq -r .version package.json)" = "$version"
+          git fetch --depth=1 origin "refs/heads/assets/$GITHUB_REF_NAME"
+          mkdir out && git archive FETCH_HEAD | tar -x -C out
+          cd out
+          sha256sum -c "CMMap-$version.apk.sha256"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs "CMMap-$version.apk" | tee certs.txt
+          grep -q "SHA-256 digest: $CERT_SHA256" certs.txt
+          "$tools/aapt2" dump badging "CMMap-$version.apk" | grep -q "versionName='$version'"
+      - name: 建立 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="## $version" 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "CMMap $version" --notes-file notes.md \
+            "out/CMMap-$version.apk" "out/CMMap-$version.apk.sha256"
+      - name: 删除临时分支
+        run: git push origin --delete "refs/heads/assets/$GITHUB_REF_NAME"

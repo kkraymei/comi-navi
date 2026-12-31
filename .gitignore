@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.sources/
+*.log
+.DS_Store
+apps/android/.gradle/
+apps/android/**/build/
+release
+.claude/

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 分享导出的清单与拍照都只经过应用自己的缓存目录 -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="cache" path="." />
+    <external-files-path name="pictures" path="Pictures/" />
+</paths>

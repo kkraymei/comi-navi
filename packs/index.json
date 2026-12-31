@@ -1,0 +1,35 @@
+{
+ "format": "cmmap.index",
+ "schema": 1,
+ "packs": [
+  {
+   "type": "event",
+   "id": "demo",
+   "version": "2026.12.31",
+   "name": "示例展会（虚构）",
+   "venue": "tokyo-big-sight",
+   "file": "events/demo/demo.event.json",
+   "size": 200151,
+   "sha256": "7081b2e79e4f210a6ae6cafe1a9b018e295a5ea713d45ccb869c0c6645206c7d"
+  },
+  {
+   "type": "recipe",
+   "id": "c109",
+   "version": "2026.12.31.3",
+   "name": "Comic Market 109",
+   "venue": "tokyo-big-sight",
+   "file": "recipes/c109.project.json",
+   "size": 25754,
+   "sha256": "ccdb697701d0fd2049cd978ebfeb99f013da05db7d1abf1423546c49a40bbcef"
+  },
+  {
+   "type": "venue",
+   "id": "tokyo-big-sight",
+   "version": "2026.12.31.4",
+   "name": "东京 Big Sight（东京国际展示场）",
+   "file": "venues/tokyo-big-sight/tokyo-big-sight.venue.json",
+   "size": 378805,
+   "sha256": "abb700d498381829cd05ef3306b199893fada5113f7d16b91122ec35e18b9ee2"
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.application'
+
+// 版本只在仓库根目录的 package.json 里维护一处
+def appVersion = new JsonSlurper().parse(file('../../../package.json')).version as String
+def parts = appVersion.tokenize('-')[0].tokenize('.')*.toInteger()
+
+// 签名信息不入库：默认读 ~/.cmmap/signing.properties，没有时读更名前的 ~/.cominavi，也可用 CMMAP_SIGNING 指定。
+// 必须一直是同一把密钥，否则已安装的用户无法覆盖升级
+def home = System.getProperty('user.home')
+def signingFile = file(System.getenv('CMMAP_SIGNING') ?: System.getenv('COMINAVI_SIGNING') ?: ["$home/.cmmap/signing.properties", "$home/.cominavi/signing.properties"].find { new File(it).exists() } ?: "$home/.cmmap/signing.properties")
+def signing = new Properties()
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    // 应用 id 沿用更名前的名字：改了系统会当成另一个 App，既不能覆盖升级，清单也带不过来
+    namespace = "io.github.kkraymei.cominavi"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId = "io.github.kkraymei.cominavi"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
+        versionName = appVersion
+    }
+    androidResources {
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        // 界面是中文，不带入依赖库的其它语言
+        localeFilters += ['zh-rCN', 'en']
+    }
+    signingConfigs {
+        if (!signing.isEmpty()) release {
+            storeFile = signingFile.toPath().resolveSibling(signing.getProperty('storeFile')).toFile()
+            storePassword = signing.getProperty('storePassword')
+            keyAlias = signing.getProperty('keyAlias')
+            keyPassword = signing.getProperty('keyPassword')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig = signing.isEmpty() ? null : signingConfigs.release
+        }
+        debug {
+            applicationIdSuffix = '.debug'
+        }
+    }
+    dependenciesInfo {
+        includeInApk = false
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:${rootProject.ext.androidxCoordinatorLayoutVersion}"
+    implementation "androidx.core:core-splashscreen:${rootProject.ext.coreSplashScreenVersion}"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

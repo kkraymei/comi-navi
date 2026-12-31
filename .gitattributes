@@ -1,0 +1,7 @@
+* text=auto eol=lf
+# 数据包按字节校验指纹，不做换行转换
+packs/** -text
+*.png binary
+*.jar binary
+*.bat text eol=crlf
+*.cmd text eol=crlf

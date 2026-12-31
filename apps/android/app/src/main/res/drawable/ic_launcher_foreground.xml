@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 与 apps/navi/public/icon.svg 相同的图形，缩进自适应图标的安全区 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="0.62" android:scaleY="0.62">
+        <path android:fillColor="#61FFFFFF" android:pathData="M112,128h62v256h-62zM206,128h62v96h-62zM206,288h62v96h-62z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M356,118c-46,0 -82,35 -82,80 0,57 82,146 82,146s82,-89 82,-146c0,-45 -36,-80 -82,-80zM356,232a34,34 0,1 1,0 -68 34,34 0,0 1,0 68z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M190,402m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M190,366m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M190,330m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M190,294m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M190,258m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M226,256m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M262,256m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    </group>
+</vector>
