@@ -15,6 +15,7 @@ export * from './exchange.ts';
 export * from './info.ts';
 export * from './schedule.ts';
 export * from './infotable.ts';
+export * from './infogroup.ts';
 export * from './share.ts';
 export * from './audit.ts';
 export * from './release.ts';

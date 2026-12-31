@@ -9,9 +9,9 @@ import { findArea, findDays, parseTimes, type PresenceTime, type ScheduleContext
  * 普通表格 → 活动资料。列名认不出时由用户指定；一行可以同时写多天的摊位（Day2摊号、Day3企业摊号…）。
  * 认不出的内容保留在备注或问题行里，不会悄悄丢掉。
  */
-export type InfoField = 'type' | 'id' | 'day' | 'place' | 'hall' | 'name' | 'work' | 'role' | 'person' | 'official' | 'time' | 'condition' | 'price' | 'currency' | 'stock' | 'status' | 'url' | 'note' | 'item';
+export type InfoField = 'type' | 'id' | 'day' | 'place' | 'hall' | 'name' | 'work' | 'role' | 'person' | 'official' | 'time' | 'condition' | 'price' | 'currency' | 'stock' | 'status' | 'url' | 'note' | 'item' | 'company' | 'summary';
 export const INFO_FIELDS: Record<InfoField, string> = {
-  type: '类型', id: 'ID', day: '日期', place: '编号 / 区域', hall: '馆', name: '名称', item: '物料名称', work: '作品', role: '角色', person: '出演者', official: '官方身份', time: '时段', condition: '领取条件', price: '价格', currency: '币种', stock: '库存状态', status: '核验状态', url: '来源链接', note: '备注',
+  type: '类型', id: 'ID', day: '日期', place: '编号 / 区域', hall: '馆', name: '名称', company: '企业', summary: '简介', item: '物料名称', work: '作品', role: '角色', person: '出演者', official: '官方身份', time: '时段', condition: '领取条件', price: '价格', currency: '币种', stock: '库存状态', status: '核验状态', url: '来源链接', note: '备注',
 };
 const HEADS: [InfoField, RegExp][] = [
   ['id', /^(id|编号id|唯一编号|管理番号)$/i],
@@ -19,6 +19,7 @@ const HEADS: [InfoField, RegExp][] = [
   ['stock', /库存|在庫|availability|stock/i],
   ['status', /状态|状況|核验|确认|確認|status|confidence/i],
   ['url', /来源|出处|出典|链接|リンク|url|link|source|公告/i],
+  ['summary', /简介|概要|紹介|介绍|summary/i],
   ['time', /时间|時間|时段|時刻|スケジュール|time|session|schedule/i],
   ['hall', /^(馆|館|展馆|企业馆|企業館|ホール|hall)$/i],
   ['place', /摊号|摊位|展位|编号|スペース|配置|ブース|booth|space|区域|地点|場所|エリア|place|area|location/i],
@@ -31,6 +32,7 @@ const HEADS: [InfoField, RegExp][] = [
   ['currency', /币种|货币|通貨|currency/i],
   ['price', /价格|金额|価格|値段|price/i],
   ['work', /作品|原作|ジャンル|ip$|work|series/i],
+  ['company', /^(?:出展|参展)?(?:企业|企業|公司|厂商|メーカー|主办|主催|company|organi[sz]er|exhibitor)(?:名称|名|方|社)?$/i],
   ['name', /名称|名字|名前|社团|サークル|企业|企業|摊主|活动|イベント|name|title|circle/i],
   ['note', /备注|備考|メモ|说明|note|memo|remark/i],
 ];
@@ -57,12 +59,13 @@ export interface InfoTableOptions { columns: readonly InfoColumn[]; defaultDay: 
 export interface InfoTableResult { file: ExchangeFile; issues: { line: number; raw: string[]; message: string; dropped: boolean }[] }
 
 const KINDS: [RegExp, RowKind, string][] = [
-  [/^(摊位|展位|地点|社团|企业|place|booth|circle|サークル|ブース)$/i, 'place', ''], [/摄影|撮影|photo|coser|コスプレ|cos/i, 'activity', 'photo'], [/舞台|ステージ|stage/i, 'activity', 'stage'], [/签名|签售|サイン|sign/i, 'activity', 'signing'], [/见面|握手|meet/i, 'activity', 'meet'],
+  [/^(摊位|展位|地点|社团|企业|place|booth|circle|サークル|ブース)$/i, 'place', ''], [/打卡|任务|任務|集章|盖章|スタンプ|ミッション|task|mission|check-?in/i, 'activity', 'task'], [/摄影|撮影|photo|coser|コスプレ|cos/i, 'activity', 'photo'], [/舞台|ステージ|stage/i, 'activity', 'stage'], [/签名|签售|サイン|sign/i, 'activity', 'signing'], [/见面|握手|meet/i, 'activity', 'meet'],
   [/整理券|ticket/i, 'activity', 'ticket'], [/试玩|体験|demo/i, 'activity', 'demo'], [/游戏|ゲーム|game/i, 'activity', 'game'], [/^(活动|イベント|activity|event)$/i, 'activity', 'other'],
   [/无料|無料|免费|freebie|free/i, 'material', 'freebie'], [/特典|赠品|おまけ|bonus/i, 'material', 'bonus'], [/数字|电子|デジタル|digital/i, 'material', 'digital'], [/物料|商品|グッズ|新刊|merch|goods|material/i, 'material', 'merchandise'], [/配布|派发|distribution/i, 'activity', 'distribution'],
 ];
 const confidenceOf = (s: string): Confidence => (/未确认|未確認|未核|unknown/i.test(s) ? 'unknown' : /待|暂定|暫定|予定|未定|tentative/i.test(s) ? 'tentative' : /确认|確認|確定|确定|confirmed|公布/i.test(s) ? 'confirmed' : 'unknown');
 const stateOf = (s: string): RecordState => (/取消|中止|cancel/i.test(s) ? 'cancelled' : /撤回|withdrawn/i.test(s) ? 'withdrawn' : 'active');
+const COS = /cos(?:er|play)?(?![a-z])|コスプレ|レイヤー/i;
 const CURRENCY: [RegExp, string][] = [[/^[A-Z]{3}$/, ''], [/日元|円|¥|yen/i, 'JPY'], [/人民币|元|rmb/i, 'CNY'], [/美元|\$|usd/i, 'USD']];
 const currencyOf = (s: string): string | null => { const t = s.trim(); for (const [re, c] of CURRENCY) if (re.test(t)) return c || t; return null; };
 const moneyIn = (s: string): number | null => { const m = /(\d[\d,]*(?:\.\d+)?)/.exec(normalizeText(s)); return m ? Number(m[1]!.replace(/,/g, '')) : null; };
@@ -85,7 +88,7 @@ export function tableToExchange(rows: readonly string[][], c: ScheduleContext, o
     if (r.length > rows[0]!.length) say(tr('这一行比表头多出 {0} 格', [r.length - rows[0]!.length]));
     let made = 0, idUsed = 0;
     /** 没写第几天的列：只有一个摊位列时属于它；有多天时，时段、角色这些属于企业摊位那天 */
-    const cols = (f: InfoField, g: InfoColumn | null) => o.columns.filter((x) => x.field === f && (x.day === null ? !g || codes.length < 2 || corp.length !== 1 || g === corp[0] || f === 'name' || f === 'person' || f === 'note' || f === 'id' || f === 'type' : !g || x.day === g.day));
+    const cols = (f: InfoField, g: InfoColumn | null) => o.columns.filter((x) => x.field === f && (x.day === null ? !g || codes.length < 2 || corp.length !== 1 || g === corp[0] || f === 'name' || f === 'company' || f === 'person' || f === 'note' || f === 'id' || f === 'type' : !g || x.day === g.day));
     for (const g of codes.length ? codes : [null]) {
       const get = (f: InfoField) => cols(f, g).map((x) => (r[x.index] ?? '').trim()).filter(Boolean).join(' / ');
       const code = g ? cleanCode(r[g.index] ?? '') : '';
@@ -107,7 +110,7 @@ export function tableToExchange(rows: readonly string[][], c: ScheduleContext, o
       const common = { confidence, state: 'active' as RecordState, sourceIds };
 
       // 地点
-      const hall = get('hall'), person = get('person'), role = get('role'), name = get('name'), work = get('work').split(/\s*[/／、,;；]\s*/).filter(Boolean).slice(0, 30);
+      const hall = get('hall'), person = get('person'), role = get('role'), name = get('name'), company = get('company'), brief = get('summary').slice(0, 300), work = get('work').split(/\s*[/／、,;；]\s*/).filter(Boolean).slice(0, 30);
       let locator: Locator, label = code;
       const bare = /^\d{3,4}$/.test(code), booth = code && (bare || parseBooth(code)) ? c.index.resolve(bare ? `企業${code}` : code) : null;
       if (booth?.ok) { locator = { kind: booth.value.booth.kind, code: booth.value.code }; label = booth.value.code; }
@@ -124,27 +127,33 @@ export function tableToExchange(rows: readonly string[][], c: ScheduleContext, o
       const timeText = main ? get('time') : '', times = timeText ? parseTimes(timeText) : null, cond = main ? get('condition') : '', priceText = main ? get('price') : '', item = main ? get('item') : '', stock = main ? get('stock') : '';
       const kind: RowKind = !main ? 'place' : found?.[1] ?? (typeText ? o.unknownType! : person && (role || timeText || g?.corporate) ? 'activity' : timeText ? 'activity' : item || cond || priceText || stock ? 'material' : role ? 'activity' : 'place');
       if (timeText && !times!.times.length) say(tr('没有认出时间「{0}」，记为时间未公布', [timeText.slice(0, 40)]));
-      const given = get('id').replace(/[^A-Za-z0-9_.:-]/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 80), who = name || person || label;
+      const given = get('id').replace(/[^A-Za-z0-9_.:-]/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 80), who = name || person || company || label;
       if (!who) { say(tr('没有编号，也没有名称'), true); continue; }
+      const titled = !!name && cols('name', g).some((x) => /活动|イベント|标题|event|title/i.test(x.header)), host = company || (!titled && name && person && name !== person ? name : '');
       const same = locator.kind === 'circle' ? `|${who}` : '';
       const hasPlace = locator.kind !== 'unknown' || !!locator.raw, pid = kind === 'place' && given ? (idUsed++ ? `${given}-${idUsed}` : given) : `p-${textHash(`${dates[0]}|${locator.code ?? locator.spaceId ?? locator.zoneId ?? locator.raw ?? ''}${same}`)}`;
       if (hasPlace || kind === 'place') {
         const old = places.get(pid), text = kind === 'place' ? get('note') : '';
-        places.set(pid, { id: pid, name: (locator.kind === 'corporate' ? name || label : who).slice(0, 200), ...common, ...(old ? { sourceIds: [...new Set([...old.sourceIds, ...sourceIds])] } : {}), state: kind === 'place' ? state : 'active', locator, dates: [...new Set([...(old?.dates ?? []), ...dates])].sort(), ...(name && person && name !== person ? { organizer: name.slice(0, 200) } : {}), ...(work.length ? { works: [...new Set([...(old?.works ?? []), ...work])].slice(0, 30) } : old?.works ? { works: old.works } : {}), ...(text ? { note: text.slice(0, 4000) } : {}) });
+        places.set(pid, { id: pid, name: (locator.kind === 'corporate' ? company || (titled ? label : name || label) : who).slice(0, 200), ...common, ...(old ? { sourceIds: [...new Set([...old.sourceIds, ...sourceIds])] } : {}), state: kind === 'place' ? state : 'active', locator, dates: [...new Set([...(old?.dates ?? []), ...dates])].sort(), ...(host ? { organizer: host.slice(0, 200) } : old?.organizer ? { organizer: old.organizer } : {}), ...(kind === 'place' && brief ? { summary: brief } : old?.summary ? { summary: old.summary } : {}), ...(work.length ? { works: [...new Set([...(old?.works ?? []), ...work])].slice(0, 30) } : old?.works ? { works: old.works } : {}), ...(text ? { note: text.slice(0, 4000) } : {}) });
       }
       made++;
-      const note = get('note'), extra = { ...(note ? { note: note.slice(0, 4000) } : {}), ...(work.length ? { works: work } : {}) };
+      const people = person ? person.split(/\s*[、,;；&＆]\s*/).filter(Boolean).slice(0, 50) : [], roles = role.split(/\s*[、,;；&＆]\s*/).filter(Boolean), paired = people.length < 2 || roles.length === people.length;
+      const note = [get('note'), role && !paired ? tr('角色：{0}', [role]) : '', kind === 'activity' && item ? tr('物料：{0}', [item]) : ''].filter(Boolean).join('\n'), extra = { ...(company && kind !== 'place' ? { organizer: company.slice(0, 200) } : {}), ...(brief ? { summary: brief } : {}), ...(note ? { note: note.slice(0, 4000) } : {}), ...(work.length ? { works: work } : {}) };
       const session = (t: PresenceTime, date: string, id: string): InfoSession => ({ id, date, kind: t.kind, ...(t.start ? { start: t.start } : {}), ...(t.end ? { end: t.end } : {}), confidence: t.approx && confidence === 'confirmed' ? 'tentative' : confidence, state, sourceIds, ...(t.note ? { note: t.note } : {}) });
       const make = (n: (d: string) => number): InfoSession[] => dates.flatMap((date) => (times?.times.length ? times.times : [{ kind: 'unknown' as const }]).map((t, k) => session(t, date, `${date}-${n(date) + k + 1}`)));
       if (times?.warnings.length) times.warnings.forEach((w) => say(w));
       if (kind === 'activity') {
-        const id = given || `a-${textHash(`${hasPlace ? pid : ''}|${person || name}|${person ? '' : work.join()}`)}`, old = acts.get(id), all = make((d) => old?.sessions.filter((x) => x.date === d).length ?? 0);
-        const status2 = get('official'), coser = cols('person', g).some((x) => /cos|レイヤー|艺名/i.test(x.header)) || !!role;
-        const pk: Participant['kind'] = /官方|公式|official|^(是|yes|true|1|○|✓)$/i.test(status2) ? 'official_coser' : /嘉宾|ゲスト|guest/i.test(status2) ? 'guest_coser' : coser ? (locator.kind === 'corporate' ? 'guest_coser' : 'community_coser') : 'performer';
-        const cast = (person ? person.split(/\s*[、,;；&＆]\s*/) : []).filter(Boolean).slice(0, 50).map((n, _k, l): Participant => ({ name: n.slice(0, 200), kind: pk, sourceIds, ...(role && l.length === 1 ? { role: role.slice(0, 200) } : {}) }));
+        const base = `${hasPlace ? pid : ''}|${person || name}|${person ? '' : work.join()}`, now = found?.[2] ?? '';
+        // 同一人既有摄影又有舞台时分成两条；以前导入过的沿用原来的 id，免得多出一条
+        let id = given || `a-${textHash(base)}`;
+        if (!given && ((titled && person && now && now !== 'photo' && o.existing?.activity.get(id)?.data.kind !== now) || (now && acts.has(id) && acts.get(id)!.kind !== now))) id = `a-${textHash(`${base}|${now}|${name}`)}`;
+        const old = acts.get(id), all = make((d) => old?.sessions.filter((x) => x.date === d).length ?? 0);
+        const status2 = get('official'), coser = cols('person', g).some((x) => /cos|レイヤー|艺名/i.test(x.header)) || !!role || COS.test(`${typeText} ${status2} ${name}`) || (found?.[2] === 'photo' && !!person);
+        const pk: Participant['kind'] = !coser ? 'performer' : /官方|公式|official|^(是|yes|true|1|○|✓)$/i.test(status2) || /官方|公式|official/i.test(typeText) ? 'official_coser' : /嘉宾|ゲスト|guest/i.test(status2) ? 'guest_coser' : locator.kind === 'corporate' ? 'guest_coser' : 'community_coser';
+        const cast = people.map((n, k, l): Participant => { const r = l.length === 1 ? role : paired ? roles[k] : ''; return { name: n.slice(0, 200), kind: pk, sourceIds, ...(r ? { role: r.slice(0, 200) } : {}) }; });
         const fresh = all.filter((x) => !old?.sessions.some((y) => y.date === x.date && y.start === x.start && y.end === x.end));
         acts.set(id, {
-          id, name: (person && role ? `${person}（${role}）` : name && person ? `${name}：${person}` : who).slice(0, 200), ...common, state, kind: (found?.[2] || (coser ? 'photo' : 'other')) as InfoActivity['kind'], ...(hasPlace ? { placeId: pid } : {}),
+          id, name: (titled && found?.[2] !== 'photo' ? name : person && role ? `${person}（${role}）` : name && person ? `${name}：${person}` : who).slice(0, 200), ...common, state, kind: (found?.[2] || (coser ? 'photo' : 'other')) as InfoActivity['kind'], ...(hasPlace ? { placeId: pid } : {}),
           participants: old ? [...old.participants, ...cast.filter((x) => !old.participants.some((y) => y.name === x.name))] : cast, sessions: [...(old?.sessions ?? []), ...fresh], visitRule: 'any_one', ...(cond ? { requirements: [cond.slice(0, 4000)] } : {}), ...extra,
         });
       } else if (kind === 'material') {

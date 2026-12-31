@@ -1,7 +1,9 @@
-# CMMap 通用导入规范 v1.0（提案）
+# CMMap 通用导入规范 v1.1
  
 状态：CMMap 0.4.0 起已实现（本文按 0.3.0（51e7f0a）的地图、清单和导航模型起草）。用法见[用户手册](用户手册.md#导入活动资料)。  
-配套：[JSON Schema](IMPORT.schema.json) · [虚构 JSON 示例](IMPORT.example.json) · [同内容 CSV 示例](IMPORT.example.csv)。
+配套：[JSON Schema](IMPORT.schema.json) · [虚构 JSON 示例](IMPORT.example.json) · [同内容 CSV 示例](IMPORT.example.csv) · [普通表格模板](IMPORT.template.csv)。
+
+v1.1 新增：`summary`（简介）、`organizer`（活动与物料也可写企业名）、活动类型 `task`（打卡/任务）。`schema` 仍为 1，v1.0 文件不用修改。CMMap 0.4.0 会忽略前两个字段，并把 `task` 活动列为不能导入的条目。
 
 ## 1. 目标与边界
 
@@ -28,7 +30,7 @@
 
 ## 3. 公共字段
 
-地点、活动、物料公共键：id（稳定）、name（显示名）、aliases（可选别名）、state（active/cancelled/withdrawn/unknown）、confidence（confirmed/tentative/unknown）、sourceIds（数组）、updatedAt（可选）、note/tags（可选）。
+地点、活动、物料公共键：id（稳定）、name（显示名）、aliases（可选别名）、state（active/cancelled/withdrawn/unknown）、confidence（confirmed/tentative/unknown）、sourceIds（数组）、updatedAt（可选）、summary（可选，一两句话的简介，300 字以内，企业收起时显示）、note/tags（可选）。
  
 confidence 与用户访问进度分离；confirmed 表示有可追溯的明确资料支持，不等于展会现场保证。存在争议时降为 tentative，不把“没有找到公告”写成取消。confirmed 必须关联可审查来源；未核实或用户自建目标可保留 unknown。source 对象：id、title、kind（official/participant/secondary/user/other）、retrievedAt；可选 HTTP(S) url、publishedAt、note。来源必须引用存在的 sourceId。不得把第三方传闻标作官方。
 
@@ -43,7 +45,7 @@ confidence 与用户访问进度分离；confirmed 表示有可追溯的明确�
 | locator.level / at / mapVersion | 仅 custom 使用，必须成组存在；场馆局部米坐标而非经纬度，绑定地图版本 |
 | locator.raw | 原始编号或区域名称（可选） |
 | dates | ISO 日期数组，至少一天；地理同址但不同日的不同社团使用不同 place id |
-| organizer / works | 可选组织者、作品名数组 |
+| organizer / works | 可选企业或主办名称、作品名数组。界面按企业归类：先看活动或物料自己的 organizer，再看地点的 organizer，都没有时用企业摊位的名称 |
 
 编号标准化复用 normalizeText + parseBooth + EventIndex.resolve：全半角、日/中文地名、a/b/ab、企业前缀；仅对明确指定的企业编号列处理整数浮点文本（1111.0→1111），禁止把自由文本金额当企业编号。保留 ab 双摊，不拆成两个摊主或两次到访。输入应保留馆名；如地图 1242 与资料馆号不一致，提示冲突，人工确认后才能采用。不存在/尚未生成地图时仍能保存待定位的资料，但不能导航；生成/升级地图后重新解析，不修改资料身份。区域可导航至经过验证的公共区域入口，不推断人的具体站位。
 
@@ -51,7 +53,8 @@ confidence 与用户访问进度分离；confirmed 表示有可追溯的明确�
 
 | 字段 | 含义 |
 |---|---|
-| kind | photo / stage / signing / meet / distribution / ticket / demo / game / other |
+| kind | photo / stage / signing / meet / distribution / ticket / task（打卡、集章、任务）/ demo / game / other |
+| organizer | 可选企业或主办名称；同一摊位有几家企业时必须写，否则会归到一起 |
 | placeId | 默认地点引用（可省略表示未知）；每个 session 可覆盖该地点 |
 | participants[] | name、kind、role、aliases、sourceIds、可选 sessionIds |
 | participants.kind | official_coser / guest_coser / community_coser / performer / speaker / staff / other |
@@ -63,6 +66,12 @@ confidence 与用户访问进度分离；confirmed 表示有可追溯的明确�
 | works | 作品、品牌关键词；支持多人同摊及按作品检索 |
 
 活动是业务记录，session 是可参加时段。每个 session 的 date 为展会当地日期，使用 HH:MM；不得将 Day3 当 3 日或把 JST 转为设备时区。必须在展会有效日期内，地点也须适用该日。跨午夜拆成两天的时段，且需有效场馆开放信息。
+
+**Coser 出场怎样写**：每位 Coser 写在 `participants` 里，`kind` 用 `official_coser` / `guest_coser` / `community_coser`，出场时段写在 `sessions`，活动类型用 `photo`。舞台、签名、派发另立活动，同一人名字与角色写法保持一致，界面会把同一企业下同一人的时段合成一行。
+
+- 多人共用一个活动且场次不同时，用 `sessionIds` 写明各人的场次；不写会提示“没有写明是哪几场”。
+- 时间没公布就用 `unknown`，原话写进该场次的 `note`（如“约 14:00–16:00”），界面会显示，但不会当成确定时间。
+- 只有集体环节、没有具体名单时，写成 `stage`，不要把集体时间写成个人场次。
 
 时间语义：
 
@@ -97,7 +106,7 @@ arrivalBy 是需提前排队/签到的最晚到达时间，不能晚于 fixed �
 
 推荐 JSON；兼容中/日/英文通用 CSV。**无损标准 CSV**：每行一实体，固定表头 `format,schema,eventId,timezone,datasetId,revision,generatedAt,recordType,id,payloadJson`。recordType = source/place/activity/material；payloadJson 是相应 JSON 对象（含同一 id），按 CSV 双引号转义。各行包头必须一致；解包构造原始 JSON arrays，顺序无关。CSV 为 UTF-8 BOM 可选、CRLF/LF、RFC 4180 引号和换行；TSV 使用 tab。支持旧 Shift_JIS 必须检测解码错误并让用户选择重解码。不得用字符串 split(',') 当 CSV parser。完整包优先 JSON/ZIP，zip 中只接受约定清单与经过限制校验的文件。
 
-**普通 CSV 映射**（非无损标准，作为适配器）：允许列名别名、手动字段映射及保存模板。最低列 `类型,ID,日期,编号/区域,名称`，不明类型要求用户确认。可选馆、作品、角色、出演者、官方身份、时段、领取条件、价格、币种、库存状态、核验状态、来源链接。ID 缺失：导入时生成且保存在映射/导出后复用，不将变更后的时间算新活动；多行同 ID 按场次/offer 子 ID 合并。若仅能解析部分字段，应保留原行并显示丢失/歧义，不退回自由文本伪装成功。
+**普通 CSV 映射**（非无损标准，作为适配器）：允许列名别名、手动字段映射及保存模板。最低列 `类型,ID,日期,编号/区域,名称`，不明类型要求用户确认。可选企业、简介、馆、作品、角色、出演者、官方身份、时段、领取条件、价格、币种、库存状态、核验状态、来源链接。类型可写：摊位、Coser、舞台、签名、整理券、打卡、任务、试玩、无料、特典、物料。一位 Coser 一行，几个时段写在同一格，用“/”隔开；一格写几个人时，角色按相同顺序写同样数量。可以直接照[模板](IMPORT.template.csv)填写。ID 缺失：导入时生成且保存在映射/导出后复用，不将变更后的时间算新活动；多行同 ID 按场次/offer 子 ID 合并。若仅能解析部分字段，应保留原行并显示丢失/歧义，不退回自由文本伪装成功。
 
 C109 CSV 映射示例（用户数据不随仓库发布）：Day2 摊号→Day2 地点；艺名/社团代表→地点名称/活动出演者（需已知身份）；Day3 企业摊号→Day3 独立地点；企业馆→核对字段；企业/作品→地点/活动作品；角色→participant.role；已公布时间(JST)→session；Day3状态→confidence；两列来源分别保留并作用于对应记录。53 条确认出演和 2 条待确认分开；154 条无企业公告仅导入其 Day2 资料或待核验区，不生成 Day3 导航目标。同一企业摊 2621 可关联多个作品和多个活动。没有精确时间的活动不硬编码全天，不能用第一段时间覆盖其余场次。
 

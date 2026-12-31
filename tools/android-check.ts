@@ -197,9 +197,9 @@ await step('活动资料：从系统文件选择器导入，预览后写入', as
     const pick = name.replace(/\./g, '\\.');
     // 直接能看到就点；否则进下载目录：有的设备是文件夹，有的在侧栏
     await tapText(pick, 1500).catch(async () => { await tapText('Download', 1500).catch(async () => { await tapText('显示根目录|Show roots'); await sleep(500); await tapText('下载|下载内容|Downloads?'); }); await sleep(700); await tapText(pick); }); await until(mine, '选择后没有回到应用');
-    await modal('导入活动资料').getByText(/新增 16，更新 0/).waitFor(); await shot('info-preview');
-    await modal('导入活动资料').getByRole('button', { name: '导入 16 项' }).click(); await modal('导入活动资料').waitFor({ state: 'detached' });
-    await row('限定扇子派发').waitFor(); await shot('info');
+    await modal('导入活动资料').getByText(/新增 22，更新 0/).waitFor(); await shot('info-preview');
+    await modal('导入活动资料').getByRole('button', { name: '导入 22 项' }).click(); await modal('导入活动资料').waitFor({ state: 'detached' });
+    await p.locator('.info-card', { hasText: '虚构社团' }).locator('> .info-main').click(); await row('限定扇子派发').waitFor(); await shot('info');
   } finally { await sh(`rm -f ${to}`); for (let i = 0; i < 4 && !(await mine()); i++) { await key('BACK'); await sleep(500); } }
 });
 await step('Coser 行程：识别、保存、加入清单，进程结束后仍在', async () => {

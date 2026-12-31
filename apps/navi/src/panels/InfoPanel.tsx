@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react';
 import {
-  castOf, CONFIDENCE_LABEL, exchangeToCsv, exportInfo, isLive, normalizeText, sessionText, tn, tr,
-  type Entry, type InfoActivity, type InfoMaterial, type InfoPlace, type InfoSession, type Phase,
+  castOf, castRows, CONFIDENCE_LABEL, exchangeToCsv, exportInfo, groupInfo, isLive, normalizeText, SECTIONS, sessionText, shortName, tn, tr,
+  type CastRow, type Entry, type InfoActivity, type InfoMaterial, type InfoGroup, type InfoPlace, type InfoSection, type InfoSession, type Phase,
 } from '@cmmap/core';
-import { addItem, confirmPlace, cosers, datasetSize, dateOf, dayItems, inList, infoItems, itemOf, itemPhase, daySessions, refPlan, removeDataset, spotSelection, ticketsFor, undoLast, useNow, type InfoItem } from '../info.ts';
+import { addItem, confirmPlace, datasetSize, dateOf, dayItems, inList, infoItems, itemOf, itemPhase, daySessions, refPlan, removeDataset, spotSelection, ticketsFor, undoLast, useNow, type InfoItem } from '../info.ts';
 import { mapRef } from '../map/controller.ts';
 import { isNative, saveFile } from '../native.ts';
-import { get, set, toast, updateEntry, useApp } from '../store.ts';
+import { get, set, toast, updateEntry, useApp, type State } from '../store.ts';
 import { toHHMM, toSec } from '../time.ts';
 import { Chip, Group, Icon, IconButton, Switch } from '../ui.tsx';
 import { hostOf } from './PlaceCard.tsx';
 
 export const KIND_LABEL: Record<string, string> = {
-  photo: '摄影', stage: '舞台', signing: '签名会', meet: '见面会', distribution: '派发', ticket: '整理券', demo: '试玩', game: '游戏', other: '活动', merchandise: '商品', freebie: '无料', bonus: '特典', digital: '数字内容', place: '地点',
+  photo: '摄影', stage: '舞台', signing: '签名会', meet: '见面会', distribution: '派发', ticket: '整理券', task: '打卡/任务', demo: '试玩', game: '游戏', other: '活动', merchandise: '商品', freebie: '无料', bonus: '特典', digital: '数字内容', place: '地点',
 };
 const METHOD_LABEL: Record<string, string> = { free: '免费领取', purchase: '购买', gift_with_purchase: '消费赠送', task: '完成任务领取', raffle: '抽选', reservation: '需预约', ticket: '凭整理券', unknown: '领取方式未注明' };
 const STOCK_LABEL: Record<string, string> = { announced: '已公布', available: '有货', sold_out: '已售罄', ended: '已结束' };
@@ -42,20 +42,20 @@ function DayBar({ list, now }: { list: readonly InfoSession[]; now: number | nul
   const d = useApp((s) => s.event!.days.find((x) => x.id === s.day)!), from = Math.min(toSec(d.hours.circle[0]), ...list.flatMap((x) => (x.start ? [toSec(x.start)] : []))), to = Math.max(toSec((d.hours.corporate ?? d.hours.circle)[1]), ...list.flatMap((x) => (x.end ? [toSec(x.end)] : [])));
   const at = (sec: number) => `${Math.max(0, Math.min(100, ((sec - from) / (to - from)) * 100)).toFixed(1)}%`, timed = list.filter((x) => isLive(x) && x.start);
   if (!timed.length) return null;
-  return <div className="day-bar" aria-hidden="true">{timed.map((x) => <i key={x.id} className={x.end ? '' : 'open'} style={{ left: at(toSec(x.start!)), right: `calc(100% - ${at(x.end ? toSec(x.end) : Math.min(to, toSec(x.start!) + 5400))})` }} />)}{now !== null && now > from && now < to ? <b style={{ left: at(now) }} /> : null}</div>;
+  return <div className="day-bar" aria-hidden="true">{timed.map((x, i) => <i key={i} className={x.end ? '' : 'open'} style={{ left: at(toSec(x.start!)), right: `calc(100% - ${at(x.end ? toSec(x.end) : Math.min(to, toSec(x.start!) + 5400))})` }} />)}{now !== null && now > from && now < to ? <b style={{ left: at(now) }} /> : null}</div>;
 }
 
-export function ItemDetail({ x, map = true }: { x: InfoItem; map?: boolean }) {
-  const s = useApp((v) => v), list = daySessions(s, x), [picked, setPicked] = useState<string[]>([]);
+export function ItemDetail({ x, map = true, only }: { x: InfoItem; map?: boolean; /** 只看这个人出场的几场 */ only?: string[] | null }) {
+  const s = useApp((v) => v), list = daySessions(s, x, only ?? undefined), [picked, setPicked] = useState<string[]>([]);
   const a = x.type === 'activity' ? (x.data as InfoActivity) : null, m = x.type === 'material' ? (x.data as InfoMaterial) : null, o = x.offer, p = x.type === 'place' ? (x.data as InfoPlace) : null;
   const d = s.info.datasets.get(x.dataset), sources = [...new Set([...x.data.sourceIds, ...(o?.sourceIds ?? []), ...list.flatMap((y) => y.sourceIds)])].flatMap((id) => d?.source.get(id)?.data ?? []);
-  const mine = inList(s, x), choice = a?.visitRule === 'any_one' && list.filter(isLive).length > 1, tickets = ticketsFor(s, x), sel = spotSelection(x);
+  const mine = inList(s, x, only), choice = a?.visitRule === 'any_one' && list.filter(isLive).length > 1, tickets = ticketsFor(s, x), sel = spotSelection(x);
   const cast = a ? castOf(a) : [], tag = (id: string) => setPicked(picked.includes(id) ? picked.filter((y) => y !== id) : [...picked, id]);
   const lines = [
     x.fix?.message && !x.fix.ask ? x.fix.message : null, p?.organizer && tr('主办：{0}', [p.organizer]), (a?.works ?? m?.works ?? p?.works)?.length ? tr('作品：{0}', [(a?.works ?? m?.works ?? p?.works)!.join(tr('、'))]) : null,
-    m && o ? [tr(METHOD_LABEL[o.method]!), o.price ? (o.price.amount ? `${o.price.amount.toLocaleString()} ${o.price.currency}` : tr('免费')) : null, o.minSpend ? tr('满 {0} {1}', [o.minSpend.amount.toLocaleString(), o.minSpend.currency]) : null, o.limitPerPerson ? tr('每人限 {0} 份', [o.limitPerPerson]) : null, STOCK_LABEL[o.availability] ? tr(STOCK_LABEL[o.availability]!) : null].filter(Boolean).join(' · ') : null,
+    x.data.summary, m && o ? [tr(METHOD_LABEL[o.method]!), o.price ? (o.price.amount ? `${o.price.amount.toLocaleString()} ${o.price.currency}` : tr('免费')) : null, o.minSpend ? tr('满 {0} {1}', [o.minSpend.amount.toLocaleString(), o.minSpend.currency]) : null, o.limitPerPerson ? tr('每人限 {0} 份', [o.limitPerPerson]) : null, STOCK_LABEL[o.availability] ? tr(STOCK_LABEL[o.availability]!) : null].filter(Boolean).join(' · ') : null,
     ...(a?.requirements ?? []), ...(o?.conditions ?? []), ...list.flatMap((y) => [y.note, y.arrivalBy ? tr('{0} 前到场', [y.arrivalBy]) : null, y.kind === 'fixed' ? tr('{0} 的场次需要从头看到尾', [y.start]) : null]), a?.visitRule === 'all_required' && list.length > 1 ? tr('每一场都要到') : null, x.data.note, o?.note,
-  ].filter((v): v is string => !!v);
+  ].filter((v, i, l): v is string => !!v && l.indexOf(v) === i);
   return (
     <div className="info-detail">
       {cast.length ? <ul className="cast">{cast.map((c, i) => <li key={i}><b>{c.name}</b>{c.role ? ` ${c.role}` : ''}{c.sessionIds ? <small> {list.filter((y) => c.sessionIds!.includes(y.id)).map(sessionText).join(tr('、')) || tr('当天不出场')}</small> : null}</li>)}</ul> : null}
@@ -66,25 +66,28 @@ export function ItemDetail({ x, map = true }: { x: InfoItem; map?: boolean }) {
       {tickets.map((t) => (inList(s, t) ? null : <p key={t.key} className="meta ticket">{tr('需要先领：{0}', [t.name])} <button type="button" className="link" onClick={() => void addItem(t)}>{tr('也加入清单')}</button></p>))}
       <div className="row">
         {mine ? <button type="button" className="btn" onClick={() => set({ dialog: { type: 'entry', id: mine.id } })}><Icon name="check" size={18} />{tr('已在清单里')}</button>
-          : <button type="button" className="btn" disabled={!!x.off} onClick={() => void addItem(x, picked)}><Icon name="plus" size={18} />{x.off ? tr(x.off) : picked.length ? tr('加入所选 {0} 场', [picked.length]) : choice ? tr('加入清单（任选一场）') : tr('加入清单')}</button>}
+          : <button type="button" className="btn" disabled={!!x.off} onClick={() => void addItem(x, picked.length ? picked : only ?? [])}><Icon name="plus" size={18} />{x.off ? tr(x.off) : picked.length ? tr('加入所选 {0} 场', [picked.length]) : choice ? tr('加入清单（任选一场）') : tr('加入清单')}</button>}
         {map && sel ? <button type="button" className="btn" onClick={() => { set({ selection: sel, tab: 'map' }); requestAnimationFrame(() => mapRef()?.focusSelection(sel)); }}><Icon name="map" size={18} />{tr('在地图上查看')}</button> : null}
       </div>
     </div>
   );
 }
 
-export function ItemRow({ x, map = true, open: initial = false }: { x: InfoItem; map?: boolean; open?: boolean }) {
+/** full：归在企业下面时，领取条件、说明这些直接写出来，不用再点开 */
+export function ItemRow({ x, map = true, open: initial = false, group }: { x: InfoItem; map?: boolean; open?: boolean; group?: InfoGroup<InfoItem> }) {
   const s = useApp((v) => v), now = useNow(), [open, setOpen] = useState(initial), list = daySessions(s, x), today = dateOf(s) === now.date;
-  const phase = itemPhase(list, now), a = x.type === 'activity' ? (x.data as InfoActivity) : null, who = x.coser && a?.participants.length === 1 ? a.participants[0]! : null, timed = list.length > 0 || x.type === 'activity';
-  const title = who ? who.name : x.name, sub = who ? [who.role, a!.works?.join(tr('、'))] : [tr(KIND_LABEL[kindOf(x)]!), a && a.participants.length ? a.participants.map((p) => p.name).join(tr('、')) : null];
+  const phase = itemPhase(list, now), a = x.type === 'activity' ? (x.data as InfoActivity) : null, timed = list.length > 0 || x.type === 'activity';
+  const title = group ? shortName(x.name, group) : x.name, cast = a?.participants.map((p) => p.name).join(tr('、')), sub = [tr(KIND_LABEL[kindOf(x)]!), cast && cast !== title ? cast : null];
+  const lines = group && !open ? [x.data.summary, ...(a?.requirements ?? []), ...(x.offer?.conditions ?? []), ...list.map((y) => y.note), x.data.note].filter((v, i, l): v is string => !!v && l.indexOf(v) === i) : [];
   const tag = x.off ? tr(x.off) : !timed ? null : today ? phaseText(list, phase, now.sec) : null, soft = x.data.confidence !== 'confirmed' ? tr(CONFIDENCE_LABEL[x.data.confidence]) : null;
   return (
     <li className={x.off || (today && timed && phase === 'ended') ? 'off' : ''}>
       <div className="info-head">
         <button type="button" className="info-main" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="line1"><b className="name">{title}</b>{tag ? <em className={`phase ${x.off ? 'off' : phase}`}>{tag}</em> : null}</span>
-          <span className="line2">{[...sub, map && !x.coser ? placeLabel(x) : null].filter(Boolean).join(' · ')}</span>
+          <span className="line2">{[...sub, map && !(group && group.codes.length < 2 && x.fix?.ok) ? placeLabel(x) : null].filter(Boolean).join(' · ')}</span>
           {timed || soft ? <span className="line2">{[timed ? sessionLine(x, list) : null, soft, map && x.fix && !x.fix.ok ? tr('待定位') : null].filter(Boolean).join(' · ')}</span> : null}
+          {lines.map((l, i) => <span key={i} className="line2 says">{l}</span>)}
           <DayBar list={list} now={today ? now.sec : null} />
         </button>
         <IconButton icon={inList(s, x) ? 'check' : 'plus'} active={!!inList(s, x)} label={inList(s, x) ? tr('{0} 已在清单里', [title]) : tr('把 {0} 加入清单', [title])} onClick={() => { const e = inList(s, x); if (e) set({ dialog: { type: 'entry', id: e.id } }); else if (x.off) toast(tr(x.off)); else void addItem(x); }} />
@@ -96,17 +99,72 @@ export function ItemRow({ x, map = true, open: initial = false }: { x: InfoItem;
 
 const Search = ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) => <label className="search-inline"><Icon name="search" size={18} /><input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} /></label>;
 
-/** 各区域的 Coser：谁在场、到几点 */
+/** 一位 Coser：分散在摄影会、舞台、签名发放里的时段合成一行 */
+export function PersonRow({ r, group: g, map = true, open: initial = false }: { r: CastRow<InfoItem>; group: InfoGroup<InfoItem>; map?: boolean; open?: boolean }) {
+  const s = useApp((v) => v), now = useNow(), [open, setOpen] = useState(initial), today = dateOf(s) === now.date, phase = r.off ? 'ended' as Phase : itemPhase(r.sessions, now), many = r.slots.length > 1, one = r.slots[0]!;
+  const tag = r.off ? tr(r.off) : today ? phaseText(r.sessions, phase, now.sec) : null, all = r.slots.every((y) => inList(s, y.item, y.only)), lost = r.slots.some((y) => y.item.fix && !y.item.fix.ok);
+  // 有舞台又有摄影时，注明每段是什么
+  const when = many ? r.slots.flatMap((y) => y.sessions.filter((z) => isLive(z) && z.start).map((z) => [z.start!, `${sessionText(z)} ${tr(KIND_LABEL[kindOf(y.item)]!)}`] as const)).sort((x, y) => x[0].localeCompare(y[0])).map((x) => x[1]).join(tr('、')) : '';
+  // 作品就是企业名时不重复写；右上角已写着「时间未公布」时，下面也不再写
+  const who = [r.role, r.works.filter((w) => !(g.company && g.works.length < 2 && plain(g.name).includes(plain(w)))).join(tr('、'))].filter(Boolean).join(' · '), time = sessionLine(one.item, r.sessions);
+  const add = () => { if (all) { const e = inList(s, one.item, one.only); if (e && !many) set({ dialog: { type: 'entry', id: e.id } }); else setOpen(true); } else if (r.off) toast(tr(r.off)); else if (many) setOpen(true); else void addItem(one.item, one.only ?? []); };
+  return (
+    <li className={r.off || (today && phase === 'ended') ? 'off' : ''}>
+      <div className="info-head">
+        <button type="button" className="info-main" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="line1"><b className="name">{r.name}</b>{tag ? <em className={`phase ${r.off ? 'off' : phase}`}>{tag}</em> : null}</span>
+          {who ? <span className="line2">{who}</span> : null}
+          <span className="line2">{[when || (time === tag ? null : time), r.vague ? tr('没有写明是哪几场') : null, r.confidence !== 'confirmed' ? tr(CONFIDENCE_LABEL[r.confidence]) : null, map && lost ? tr('待定位') : null].filter(Boolean).join(' · ')}</span>
+          {r.notes.map((l) => <span key={l} className="line2 says">{l}</span>)}
+          <DayBar list={r.sessions} now={today ? now.sec : null} />
+        </button>
+        <IconButton icon={all ? 'check' : 'plus'} active={all} label={all ? tr('{0} 已在清单里', [r.name]) : many ? tr('选择 {0} 的安排', [r.name]) : tr('把 {0} 加入清单', [r.name])} onClick={many && open ? () => setOpen(false) : add} />
+      </div>
+      {open ? r.slots.map((y) => <div key={y.item.key}>{many ? <p className="slot"><b>{tr(KIND_LABEL[kindOf(y.item)]!)}</b> {sessionLine(y.item, y.sessions)}</p> : null}<ItemDetail x={y.item} map={map} only={y.only} /></div>) : null}
+    </li>
+  );
+}
+
+const SECTION_LABEL: Record<InfoSection, string> = { stage: '舞台活动', task: '打卡/任务/领取', coser: 'Coser 出场', event: '其它活动', goods: '物料与特典', place: '摊位' };
+const startOf = (s: State, x: InfoItem) => daySessions(s, x).find((y) => y.start)?.start ?? '99';
+/** 展开后的全部内容，按舞台、打卡任务、Coser 等分段 */
+export function GroupSections({ g, only, map = true, open = false }: { g: InfoGroup<InfoItem>; only?: InfoSection | null; map?: boolean; open?: boolean }) {
+  const s = useApp((x) => x), cast = castRows(g.items, dateOf(s));
+  return (
+    <>
+      {SECTIONS.filter((k) => !only || k === only).map((k) => {
+        const list = k === 'coser' ? [] : [...(g.sections[k] ?? [])].sort((a, b) => startOf(s, a).localeCompare(startOf(s, b)) || a.name.localeCompare(b.name, 'ja'));
+        if (!(k === 'coser' ? cast : list).length) return null;
+        return <section key={k} className="info-part"><h3>{tr(SECTION_LABEL[k])}</h3><ul className="info-list">{k === 'coser' ? cast.map((r) => <PersonRow key={r.key} r={r} group={g} map={map} open={open} />) : list.map((x) => <ItemRow key={x.key} x={x} map={map} group={g} open={open} />)}</ul></section>;
+      })}
+    </>
+  );
+}
+/** 收起时只有名称、简介和各类数量，展开后显示全部 */
+function GroupCard({ g, only, open: initial }: { g: InfoGroup<InfoItem>; only: InfoSection | null; open: boolean }) {
+  const s = useApp((x) => x), [open, setOpen] = useState(initial), cast = castRows(g.items, dateOf(s)).length, works = g.works.filter((w) => !plain(g.name).includes(plain(w)));
+  const n = (k: InfoSection) => (k === 'coser' ? cast : g.sections[k]?.length ?? 0), brief = g.summary ?? works.join(tr('、')), ask = g.items.some((x) => x.fix && !x.fix.ok);
+  const counts = SECTIONS.filter((k) => k !== 'place' && n(k)).map((k) => (k === 'coser' ? tr('Coser {0} 位', [n(k)]) : `${tr(SECTION_LABEL[k])} ${n(k)}`));
+  return (
+    <section className="info-card">
+      <button type="button" className="info-main" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="line1"><b className="name">{g.name}</b><span className="fold"><Icon name="chevron" size={18} /></span></span>
+        {brief ? <span className="line2 brief">{brief}</span> : null}
+        <span className="line2">{[g.codes.join(' '), ...counts, ask ? tr('待定位') : null].filter(Boolean).join(' · ')}</span>
+      </button>
+      {open ? <GroupSections g={g} only={only} /> : null}
+    </section>
+  );
+}
+
+/** 各企业、各区域的 Coser：谁在场、到几点 */
 export function CoserView() {
-  const s = useApp((x) => x), now = useNow(), all = cosers(s), today = dateOf(s) === now.date;
+  const s = useApp((x) => x), now = useNow(), today = dateOf(s) === now.date, groups = useGroups();
   const [q, setQ] = useState(''), [only, setOnly] = useState<Phase | null>(null);
-  const phases = useMemo(() => new Map(all.map((x) => [x.key, x.off ? 'ended' as Phase : itemPhase(daySessions(s, x), now)])), [all, now]);
-  const start = (x: InfoItem) => daySessions(s, x).find((y) => isLive(y) && y.start)?.start ?? '99', rank = { now: 0, later: 1, unknown: 2, ended: 3 };
-  const list = all.filter((x) => (!q || itemText(x).includes(plain(q))) && (!today || !only || phases.get(x.key) === only));
-  const groups = new Map<string, InfoItem[]>();
-  for (const x of list) { const k = placeLabel(x); groups.set(k, [...(groups.get(k) ?? []), x]); }
-  const order = [...groups].sort((a, b) => Number(!!b[1][0]!.fix?.cosplay) - Number(!!a[1][0]!.fix?.cosplay) || b[1].length - a[1].length);
-  const count = (p: Phase) => [...phases.values()].filter((x) => x === p).length;
+  const all = useMemo(() => groups.map((g) => ({ g, area: g.items.some((x) => x.fix?.cosplay), rows: castRows(g.items, dateOf(s)).map((r) => ({ r, phase: r.off ? 'ended' as Phase : itemPhase(r.sessions, now) })) })).filter((x) => x.rows.length), [groups, now]);
+  const rank = { now: 0, later: 1, unknown: 2, ended: 3 }, hit = (r: CastRow<InfoItem>, g: InfoGroup<InfoItem>) => plain([r.name, r.role, ...r.works, g.name, ...r.slots.map((x) => itemText(x.item))].join(' ')).includes(plain(q));
+  const list = all.map((x) => ({ ...x, rows: x.rows.filter((y) => (!q || hit(y.r, x.g)) && (!today || !only || y.phase === only)) })).filter((x) => x.rows.length).sort((a, b) => Number(b.area) - Number(a.area) || (a.area ? b.rows.length - a.rows.length : 0));
+  const count = (p: Phase) => all.reduce((n, x) => n + x.rows.filter((y) => y.phase === p).length, 0);
   if (!all.length) return (
     <div className="empty">
       <h2>{tr('这一天还没有 Coser 行程')}</h2>
@@ -117,29 +175,46 @@ export function CoserView() {
   );
   return (
     <>
-      <div className="toolbar"><Search value={q} onChange={setQ} label={tr('名字、角色、作品')} /></div>
+      <div className="toolbar"><Search value={q} onChange={setQ} label={tr('名字、角色、作品、企业')} /></div>
       {today ? <div className="chips" role="group" aria-label={tr('按在场情况筛选')}>{(['now', 'later', 'unknown', 'ended'] as const).map((p) => <Chip key={p} on={only === p} onClick={() => setOnly(only === p ? null : p)}>{tr(p === 'now' ? '现在在场' : PHASE_LABEL[p])} {count(p)}</Chip>)}</div> : null}
-      {order.map(([area, items]) => <section key={area} className="info-group"><h2>{area}<small>{today ? tr('{0} 位，{1} 位在场', [items.length, items.filter((x) => phases.get(x.key) === 'now').length]) : tr('{0} 位', [items.length])}</small></h2><ul className="info-list">{items.sort((a, b) => (today ? rank[phases.get(a.key)!] - rank[phases.get(b.key)!] : 0) || start(a).localeCompare(start(b))).map((x) => <ItemRow key={x.key} x={x} />)}</ul></section>)}
+      {list.map(({ g, rows }) => {
+        // 同一摊位有几部作品时，按作品分开
+        const works = [...new Set(rows.map((y) => y.r.works.join(tr('、'))))], sorted = today ? [...rows].sort((a, b) => rank[a.phase] - rank[b.phase]) : rows, ul = (l: typeof rows) => <ul className="info-list">{l.map((y) => <PersonRow key={y.r.key} r={y.r} group={g} />)}</ul>;
+        return <section key={g.key} className="info-group"><h2><span>{g.name}{g.company && g.codes.length ? <small> {g.codes.join(' ')}</small> : null}</span><small>{today ? tr('{0} 位，{1} 位在场', [rows.length, rows.filter((y) => y.phase === 'now').length]) : tr('{0} 位', [rows.length])}</small></h2>
+          {g.company && works.length > 1 ? works.map((w) => <div key={w} className="info-part"><h3>{w || tr('未注明作品')}</h3>{ul(sorted.filter((y) => y.r.works.join(tr('、')) === w))}</div>) : ul(sorted)}</section>;
+      })}
       {!list.length ? <p className="hint">{tr('没有符合条件的 Coser。')}</p> : null}
       <p className="hint">{tr('时间来自你导入的公开行程，现场可能临时变动。拍摄前请先征得本人同意，并遵守主办方的摄影规定。')}</p>
     </>
   );
 }
 
-const TYPES = { activity: '活动', material: '物料', place: '地点' } as const;
+const useGroups = (): InfoGroup<InfoItem>[] => { const s = useApp((x) => x), items = dayItems(s); return useMemo(() => groupInfo(items, tr('未注明企业')), [items]); };
+const TYPES: InfoSection[] = ['stage', 'task', 'event', 'goods'];
+/** 活动资料：按企业归类。公共区域的 Coser 只在「Coser」里列出 */
 export function InfoView() {
-  const s = useApp((x) => x), items = dayItems(s), [q, setQ] = useState(''), [type, setType] = useState<keyof typeof TYPES | null>(null), [max, setMax] = useState(100);
-  const start = (x: InfoItem) => daySessions(s, x).find((y) => y.start)?.start ?? '99', order = { activity: 0, material: 1, place: 2 };
-  const list = items.filter((x) => (!type || x.type === type) && (!q || itemText(x).includes(plain(q)))).sort((a, b) => order[a.type] - order[b.type] || start(a).localeCompare(start(b)) || a.name.localeCompare(b.name, 'ja'));
-  const lost = items.filter((x) => x.place && !x.fix?.ok).length, any = infoItems(s).length > 0;
+  const s = useApp((x) => x), items = dayItems(s), groups = useGroups(), [q, setQ] = useState(''), [type, setType] = useState<InfoSection | null>(null), [max, setMax] = useState(100);
+  const base = useMemo(() => groups.flatMap((g) => { if (g.company) return [g]; const left = g.items.filter((x) => !g.sections.coser?.includes(x)); return left.some((x) => x.type !== 'place') || !g.sections.coser ? [{ ...g, items: left }] : []; }), [groups]);
+  const word = plain(q), list = base.flatMap((g) => {
+    // 搜到企业名时显示这家的全部，否则只留下符合的
+    const own = !word || plain(g.name).includes(word), keep = own ? g.items : g.items.filter((x) => itemText(x).includes(word));
+    if (!keep.length || (type && !g.sections[type]?.some((x) => keep.includes(x)))) return [];
+    return [keep.length === g.items.length ? g : { ...g, items: keep, sections: Object.fromEntries(Object.entries(g.sections).map(([k, l]) => [k, l.filter((x) => keep.includes(x))])) as typeof g.sections }];
+  });
+  const count = (k: InfoSection) => base.reduce((n, g) => n + (g.sections[k]?.length ?? 0), 0), lost = items.filter((x) => x.place && !x.fix?.ok).length, any = infoItems(s).length > 0, shown = list.slice(0, max);
+  const cards = (l: typeof list) => {
+    // 只有一条内容的社团、区域不用再套一层
+    const flat = l.filter((g) => !g.company && g.items.length === 1), rest = l.filter((g) => !flat.includes(g));
+    return <>{rest.map((g) => <GroupCard key={`${g.key}|${word}|${type}`} g={g} only={type} open={!!word && list.length <= 5} />)}{flat.length ? <ul className="info-list">{flat.map((g) => <ItemRow key={g.key} x={g.items[0]!} />)}</ul> : null}</>;
+  };
   return (
     <>
       {any ? (
         <>
-          <div className="toolbar"><Search value={q} onChange={setQ} label={tr('活动、物料、作品')} /></div>
-          <div className="chips" role="group" aria-label={tr('类型')}>{(Object.keys(TYPES) as (keyof typeof TYPES)[]).map((t) => <Chip key={t} on={type === t} onClick={() => setType(type === t ? null : t)}>{tr(TYPES[t])} {items.filter((x) => x.type === t).length}</Chip>)}</div>
+          <div className="toolbar"><Search value={q} onChange={setQ} label={tr('企业、活动、物料、作品')} /></div>
+          <div className="chips" role="group" aria-label={tr('类型')}>{TYPES.map((t) => <Chip key={t} on={type === t} onClick={() => setType(type === t ? null : t)}>{tr(SECTION_LABEL[t])} {count(t)}</Chip>)}</div>
           {lost ? <p className="hint">{tr('有 {0} 项还不能定位，展开可以看原因。', [lost])}</p> : null}
-          {list.length ? <ul className="info-list">{list.slice(0, max).map((x) => <ItemRow key={x.key} x={x} />)}</ul> : <p className="hint">{tr('这一天没有符合条件的资料。')}</p>}
+          {list.length ? <>{cards(shown.filter((g) => g.company))}{shown.some((g) => !g.company) ? <>{shown.some((g) => g.company) ? <h2 className="info-kind">{tr('社团与其它地点')}</h2> : null}{cards(shown.filter((g) => !g.company))}</> : null}</> : <p className="hint">{tr('这一天没有符合条件的资料。')}</p>}
           {list.length > max ? <button type="button" className="btn" onClick={() => setMax(max + 200)}>{tr('再显示一些（还有 {0} 项）', [list.length - max])}</button> : null}
         </>
       ) : (

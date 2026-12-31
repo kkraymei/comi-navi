@@ -13,7 +13,7 @@ export type RecordState = 'active' | 'cancelled' | 'withdrawn' | 'unknown';
 export type RecordType = 'source' | 'place' | 'activity' | 'material';
 
 export interface InfoSource { id: string; title: string; url?: string; kind: 'official' | 'participant' | 'secondary' | 'user' | 'other'; publishedAt?: string; retrievedAt: string; note?: string }
-interface Common { id: string; name: string; aliases?: string[]; confidence: Confidence; state: RecordState; sourceIds: string[]; updatedAt?: string; note?: string; tags?: string[] }
+interface Common { id: string; name: string; aliases?: string[]; confidence: Confidence; state: RecordState; sourceIds: string[]; updatedAt?: string; /** 一两句话的简介，列表收起时显示 */ summary?: string; note?: string; tags?: string[] }
 export interface Locator {
   kind: 'circle' | 'corporate' | 'zone' | 'poi' | 'custom' | 'unknown';
   code?: string; spaceId?: string; hallLabel?: string; zoneId?: string; poiId?: string; level?: string; at?: [number, number]; mapVersion?: string; raw?: string;
@@ -24,9 +24,9 @@ export interface InfoSession {
   confidence: Confidence; state: RecordState; sourceIds: string[]; note?: string;
 }
 export interface Participant { name: string; aliases?: string[]; role?: string; kind: 'official_coser' | 'guest_coser' | 'community_coser' | 'performer' | 'speaker' | 'staff' | 'other'; sourceIds: string[]; sessionIds?: string[] }
-export type ActivityKind = 'photo' | 'stage' | 'signing' | 'meet' | 'distribution' | 'ticket' | 'demo' | 'game' | 'other';
+export type ActivityKind = 'photo' | 'stage' | 'signing' | 'meet' | 'distribution' | 'ticket' | 'task' | 'demo' | 'game' | 'other';
 export interface InfoActivity extends Common {
-  kind: ActivityKind; placeId?: string; participants: Participant[]; sessions: InfoSession[]; visitRule: 'any_one' | 'all_required';
+  kind: ActivityKind; /** 主办的企业或社团；不写时取地点的 */ organizer?: string; placeId?: string; participants: Participant[]; sessions: InfoSession[]; visitRule: 'any_one' | 'all_required';
   requirements?: string[]; relatedActivityIds?: string[]; works?: string[];
 }
 export interface Money { currency: string; amount: number }
@@ -36,7 +36,7 @@ export interface InfoOffer {
   availability: 'announced' | 'available' | 'sold_out' | 'ended' | 'unknown'; confidence: Confidence; state: RecordState; sourceIds: string[]; note?: string;
 }
 export type MaterialKind = 'merchandise' | 'freebie' | 'bonus' | 'ticket' | 'digital' | 'other';
-export interface InfoMaterial extends Common { kind: MaterialKind; variant?: string; sku?: string; works?: string[]; offers: InfoOffer[] }
+export interface InfoMaterial extends Common { kind: MaterialKind; organizer?: string; variant?: string; sku?: string; works?: string[]; offers: InfoOffer[] }
 
 export interface InfoOf { source: InfoSource; place: InfoPlace; activity: InfoActivity; material: InfoMaterial }
 export interface ExchangeHeader { format: 'cmmap.import'; schema: 1; eventId: string; timezone: string; datasetId: string; revision: number; generatedAt: string }

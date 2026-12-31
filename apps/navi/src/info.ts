@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  applyInfo, COSER_SET, canonical, castOf, emptyInfo, exchangeHash, exportInfo, fixPlace, isCoser, isLive, knownIds, looseCode, newId, previewInfo, refKey, sessionPlan, tr, undoInfo, validateExchange, confirmKey, phaseOf,
+  applyInfo, COSER_SET, canonical, castOf, emptyInfo, exchangeHash, exportInfo, fixPlace, coserCast, isAppearance, isLive, knownIds, looseCode, newId, previewInfo, refKey, sessionPlan, tr, undoInfo, validateExchange, confirmKey, phaseOf,
   type Entry, type ExchangeFile, type ExchangeResult, type InfoActivity, type InfoBatch, type InfoChange, type InfoDataset, type InfoMaterial, type InfoOffer, type InfoPlace, type InfoRef, type InfoSession, type InfoStore, type Phase, type PlaceFix, type SessionPlan,
 } from '@cmmap/core';
 import * as db from './db.ts';
@@ -43,7 +43,7 @@ export const infoItems = once((s): InfoItem[] => {
       if (!groups.size) groups.set(data.placeId ?? '', []);
       for (const [pid, sessions] of groups) {
         const p = at(pid), live = sessions.filter((x) => x.state !== 'withdrawn');
-        out.push({ ...base, key: `${d.datasetId}|activity|${data.id}|${pid}`, type: 'activity', id: data.id, name: data.name, data, ...p, sessions: live, dates: sessions.length ? [...new Set(live.map((x) => x.date))] : p.place?.dates ?? s.event!.days.map((x) => x.date), coser: data.participants.some(isCoser), off: offOf(data) });
+        out.push({ ...base, key: `${d.datasetId}|activity|${data.id}|${pid}`, type: 'activity', id: data.id, name: data.name, data, ...p, sessions: live, dates: sessions.length ? [...new Set(live.map((x) => x.date))] : p.place?.dates ?? s.event!.days.map((x) => x.date), coser: coserCast(data).length > 0 || isAppearance(data), off: offOf(data) });
       }
     }
     for (const { data } of d.material.values()) for (const offer of data.offers) {
@@ -57,7 +57,6 @@ export const dateOf = (s: State, day = s.day): string => s.event!.days.find((d) 
 /** 所选日期的资料；撤回的不显示，取消的保留并注明 */
 /** 识别行程时自动建的地点只用来放人，不单独列出 */
 export const dayItems = once((s) => infoItems(s).filter((x) => !(x.type === 'place' && x.dataset === COSER_SET) && x.off !== '已撤回' && x.dates.includes(dateOf(s))), (s) => [infoItems(s), s.day]);
-export const cosers = (s: State): InfoItem[] => dayItems(s).filter((x) => x.coser);
 
 /** 地图上同一位置的资料放在一起 */
 export interface InfoSpot { key: string; level: string; at: [number, number]; access: [number, number]; label: string; code: string | null; space?: string; items: InfoItem[]; noRoute: boolean }
@@ -102,7 +101,8 @@ export function refPlan(s: State, e: Entry, day = s.day): RefPlan | null {
 }
 /** 当天的场次，用于显示 */
 export const daySessions = (s: State, x: InfoItem, only?: readonly string[]): InfoSession[] => x.sessions.filter((y) => y.date === dateOf(s) && (!only?.length || only.includes(y.id))).sort((a, b) => (a.start ?? '99').localeCompare(b.start ?? '99'));
-export const inList = (s: State, x: InfoItem, session?: string): Entry | undefined => s.entries.find((e) => e.ref && refKey(e.ref) === refKey(x) && (!x.offer || e.ref.offer === x.offer.id) && (e.day == null || e.day === s.day) && (!session || e.ref.sessions?.includes(session)));
+/** only：只看这几场有没有加入；没有选定场次的条目算全部都加了 */
+export const inList = (s: State, x: InfoItem, only?: readonly string[] | null): Entry | undefined => s.entries.find((e) => e.ref && refKey(e.ref) === refKey(x) && (!x.offer || e.ref.offer === x.offer.id) && (e.day == null || e.day === s.day) && (!only || !e.ref.sessions?.length || e.ref.sessions.some((y) => only.includes(y))));
 
 function draftOf(s: State, x: InfoItem, sessions: string[]): Entry {
   const f = x.fix, a = x.type === 'activity' ? (x.data as InfoActivity) : null, d = s.info.datasets.get(x.dataset)!, o = x.offer;

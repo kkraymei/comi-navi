@@ -462,6 +462,11 @@
           "type": "string",
           "format": "date-time"
         },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
         "note": {
           "type": "string",
           "maxLength": 4000
@@ -609,6 +614,11 @@
           "type": "string",
           "format": "date-time"
         },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
         "note": {
           "type": "string",
           "maxLength": 4000
@@ -630,10 +640,16 @@
             "meet",
             "distribution",
             "ticket",
+            "task",
             "demo",
             "game",
             "other"
           ]
+        },
+        "organizer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         },
         "placeId": {
           "type": "string",
@@ -741,6 +757,11 @@
           "type": "string",
           "format": "date-time"
         },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
         "note": {
           "type": "string",
           "maxLength": 4000
@@ -763,6 +784,11 @@
             "digital",
             "other"
           ]
+        },
+        "organizer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         },
         "variant": {
           "type": "string",

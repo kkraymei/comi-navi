@@ -30,7 +30,12 @@
         "kind": "corporate",
         "code": "企業-1111",
         "hallLabel": "西3"
-      }
+      },
+      "summary": "示例企业展位：摄影会、舞台与打卡活动。",
+      "organizer": "示例企业",
+      "works": [
+        "虚构作品一"
+      ]
     },
     {
       "id": "roof",
@@ -187,6 +192,41 @@
         }
       ],
       "visitRule": "any_one"
+    },
+    {
+      "id": "task-1",
+      "name": "示例打卡换徽章",
+      "kind": "task",
+      "organizer": "示例企业",
+      "placeId": "booth-1",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-1"
+      ],
+      "summary": "集齐三个印章换徽章一枚。",
+      "participants": [],
+      "sessions": [
+        {
+          "id": "task-a",
+          "date": "2026-12-31",
+          "kind": "range",
+          "start": "10:30",
+          "end": "15:30",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-1"
+          ]
+        }
+      ],
+      "visitRule": "any_one",
+      "requirements": [
+        "关注官方账号"
+      ],
+      "works": [
+        "虚构作品一"
+      ]
     }
   ],
   "materials": [

@@ -92,8 +92,8 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
   await p.locator('.modal-body').evaluate((e) => e.scrollTo(0, 9999)); await scan('16coser-read2'); await modal.getByRole('button', { name: L('保存 {0} 条', [1]), exact: true }).click(); await modal.waitFor({ state: 'detached' });
   await view('活动资料'); await sheet.getByRole('button', { name: L('导入'), exact: true }).click();
   await modal.locator('input[type=file]').first().setInputFiles({ name: 'sample.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(lang === 'en' ? plain(file) : file)) });
-  await modal.locator('.modal-body').getByRole('radio', { name: L('待定位') }).waitFor(); await scan('17preview'); await modal.getByRole('radio', { name: L('待定位') }).click(); await scan('17pending'); await modal.getByRole('button', { name: L('导入 {0} 项', [16]), exact: true }).click(); await modal.waitFor({ state: 'detached' });
-  await scan('17info'); for (let i = await sheet.locator('.info-list > li').count() - 1; i >= 0; i--) await row(i).locator('.info-main').click();
+  await modal.locator('.modal-body').getByRole('radio', { name: L('待定位') }).waitFor(); await scan('17preview'); await modal.getByRole('radio', { name: L('待定位') }).click(); await scan('17pending'); await modal.getByRole('button', { name: L('导入 {0} 项', [22]), exact: true }).click(); await modal.waitFor({ state: 'detached' });
+  await scan('17info'); for (let i = await sheet.locator('.info-card > .info-main').count() - 1; i >= 0; i--) await sheet.locator('.info-card > .info-main').nth(i).click(); await scan('17info-group'); for (let i = await sheet.locator('.info-list > li').count() - 1; i >= 0; i--) await row(i).locator('.info-main').click();
   await scan('17info-open'); await sheet.locator('.sheet-body').evaluate((e) => e.scrollTo(0, 99999)).catch(() => undefined); await scan('17info-end');
   await view('Coser'); await scan('17coser'); await row(0).locator('.info-main').click(); await scan('17coser-open');
   await row(1).getByRole('button').last().click(); await p.waitForTimeout(200);

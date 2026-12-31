@@ -163,6 +163,24 @@ describe('活动资料：普通表格', () => {
     expect(f.materials[0]!.offers[0]).toMatchObject({ method: 'gift_with_purchase', availability: 'sold_out', minSpend: { currency: 'JPY', amount: 3000 } });
     expect(run(t, { unknownType: 'material' }).file.materials).toHaveLength(2);
   });
+  it('表格模板：企业、简介、打卡任务与 Coser 各归其位', () => {
+    const r = run(doc('IMPORT.template.csv').replace(/^\ufeff/, '')), f = ok(r);
+    expect(r.issues).toEqual([]);
+    expect(f.places.map((p) => [p.name, p.organizer, p.summary, p.locator.code])).toEqual([['示例企业甲', '示例企业甲', '新作试玩与舞台', '企業-1111']]);
+    expect(f.activities.map((a) => [a.name, a.kind, a.organizer, a.participants.map((p) => p.kind).join()])).toEqual([
+      ['示例出演者甲（虚构角色A）', 'photo', '示例企业甲', 'official_coser'], ['示例出演者乙（虚构角色B）', 'photo', '示例企业甲', 'official_coser'], ['新作舞台', 'stage', '示例企业甲', 'performer'], ['三处打卡换徽章', 'task', '示例企业甲', ''],
+    ]);
+    expect(f.activities[3]).toMatchObject({ summary: '集齐三个印章', requirements: ['关注官方账号'], note: '每人每天一次\n物料：随机徽章' });
+  });
+  it('没有角色列时，写着 Coser 的仍记成 Coser；几个人的角色按顺序对应', () => {
+    const cast = (t: string) => ok(run(t)).activities.map((a) => a.participants.map((p) => `${p.name}/${p.role ?? ''}/${p.kind}`).join(' ') + (a.note ? ` ${a.note}` : ''));
+    expect(cast('摊号,类型,出演者,时段\n1111,官方Coser,甲,11:00-12:00\n1111,舞台,乙,13:00-13:30')).toEqual(['甲//official_coser', '乙//performer']);
+    expect(cast('摊号,类型,出演者,角色,时段\n1111,摄影,甲、乙,A、B,11:00-12:00\n1111,摄影,丙、丁,C,11:00-12:00')).toEqual(['甲/A/guest_coser 乙/B/guest_coser', '丙//guest_coser 丁//guest_coser 角色：C']);
+  });
+  it('同一人的摄影与舞台分成两条，不会互相覆盖', () => {
+    const f = ok(run('企业,企业摊号,类型,活动名称,出演者,角色,时段\n示例企业,1111,Coser,,甲,A,11:00-12:00\n示例企业,1111,舞台,新作舞台,甲,A,13:00-13:30\n示例企业,1111,Coser,,甲,A,14:00-15:00'));
+    expect(f.activities.map((a) => [a.name, a.kind, a.sessions.length])).toEqual([['甲（A）', 'photo', 2], ['新作舞台', 'stage', 1]]);
+  });
   it('原有的摊位清单不会被当成活动资料', () => {
     expect(isInfoTable('摊位,社团,作者,备注\n東A-01a,甲,乙,')).toBe(false);
   });

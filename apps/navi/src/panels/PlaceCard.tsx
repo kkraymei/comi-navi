@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { reading } from '../BoothPicker.tsx';
-import { describePlace, tn, tr, plannedCost, type Entry, type LevelId, type Poi, type Vec2, type VisitStatus } from '@cmmap/core';
+import { describePlace, groupInfo, tn, tr, plannedCost, type Entry, type LevelId, type Poi, type Vec2, type VisitStatus } from '@cmmap/core';
 import { GateButtons } from '../dialogs/AccessDialog.tsx';
 import { copyText } from '../native.ts';
 import { infoAt, infoSpots } from '../info.ts';
@@ -10,7 +10,7 @@ import { finishStop, onRoutingChanged, relocate, startPlace, startStop } from '.
 import { allPois, get, placeOf, set, setBlocks, spaceName, toast, updateEntry, useApp, type State } from '../store.ts';
 import { yen } from '../time.ts';
 import { Icon, IconButton, PriorityBadge, StatusText, Thumb } from '../ui.tsx';
-import { ItemRow, RefDetail } from './InfoPanel.tsx';
+import { GroupSections, RefDetail } from './InfoPanel.tsx';
 
 export const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
@@ -82,7 +82,7 @@ export function PlaceCard() {
   const [more, setMore] = useState(false);
   const info = describe(s), here2 = infoAt(s, s.selection);
   if (!info) return null;
-  const { entries, code } = info;
+  const { entries, code } = info, groups = groupInfo(here2, tr('未注明企业'));
   const isSpot = s.selection?.type === 'spot';
   const go = () => { const e = entries.find((x) => x.status === 'todo') ?? entries[0]; if (e && placeOf(s, e)) startStop(e.id); else startPlace({ label: info.title, level: info.level, at: info.access }); };
   const here = () => { relocate({ level: info.level, at: info.access, source: 'manual', accuracy: 4, time: Date.now(), label: info.title }); set({ selection: null }); toast(tr('当前位置：{0}', [info.title])); };
@@ -119,7 +119,7 @@ export function PlaceCard() {
             </div>
           </article>
         ))}
-        {here2.length ? <ul className="info-list" aria-label={tr('这里的活动资料')}>{here2.slice(0, 60).map((x) => <ItemRow key={x.key} x={x} map={false} open={here2.length === 1 && !entries.length} />)}</ul> : null}
+        {here2.length ? <div className="info-here" role="group" aria-label={tr('这里的活动资料')}>{groups.map((g) => <Fragment key={g.key}>{groups.length > 1 || (g.company && !entries.length) ? <h2>{g.name}</h2> : null}<GroupSections g={g} map={false} open={here2.length === 1 && !entries.length} /></Fragment>)}</div> : null}
       </div>
       <div className="row main-actions">
         <button type="button" className="btn primary" disabled={info.still} title={info.still ? tr('这个区域没有可靠的通行数据') : undefined} onClick={go}><Icon name="nav" size={18} />{info.stop ? tr('去这里') : tr('导航')}</button>

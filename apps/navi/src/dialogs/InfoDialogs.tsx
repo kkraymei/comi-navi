@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CONFIDENCE_LABEL, fixPlace, guessColumns, headSignature, INFO_FIELDS, issuesToCsv, parseDelimited, sessionText, tableToExchange, tn, tr,
+  CONFIDENCE_LABEL, fixPlace, guessColumns, headSignature, INFO_FIELDS, issuesToCsv, parseDelimited, sectionOf, sessionText, tableToExchange, tn, tr,
   type ExchangeResult, type InfoActivity, type InfoChange, type InfoColumn, type InfoField, type InfoMaterial, type InfoPlace, type InfoSession, type MergeStatus, type RowKind,
 } from '@cmmap/core';
 import { getKv, setKv } from '../db.ts';
@@ -46,7 +46,7 @@ export function InfoImportDialog({ raw, title }: { raw: unknown; title: string }
   const run = async () => {
     setBusy(true);
     await commitInfo(file, r.ok.changes, new Set(use.map((x) => x.k)), title, rejected.map((x) => ({ type: x.type ?? '', id: x.id, code: x.issues.find((i) => i.level === 'error')?.code ?? '' })));
-    set({ dialog: null, tab: 'list', listView: file.activities.some((a) => a.participants.some((p) => /coser$/.test(p.kind))) && !file.materials.length ? 'coser' : 'info' });
+    set({ dialog: null, tab: 'list', listView: file.activities.some((a) => sectionOf({ type: 'activity', name: a.name, data: a, place: null, fix: null, sessions: a.sessions }) === 'coser') && !file.activities.some((a) => !a.participants.length) && !file.materials.length ? 'coser' : 'info' });
   };
   const exportBad = () => void saveFile(JSON.stringify(rejected.map((x) => ({ type: x.type, id: x.id, problems: x.issues.map((i) => i.message), record: x.raw })), null, 2), `cmmap-${file.datasetId}-problems.json`, 'application/json').catch(() => toast(tr('文件没有保存成功')));
   const times = (l: InfoSession[]) => l.slice(0, 4).map((x) => `${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8))} ${sessionText(x)}`).join(tr('、')) + (l.length > 4 ? '…' : '');

@@ -42,7 +42,8 @@
       "organizer": "示例企业甲",
       "works": [
         "虚构作品一"
-      ]
+      ],
+      "summary": "新作试玩与舞台，每天两场摄影会。"
     },
     {
       "id": "circle-a",
@@ -112,6 +113,30 @@
       },
       "dates": [
         "2027-05-01"
+      ]
+    },
+    {
+      "id": "corp-1112",
+      "name": "示例企业乙",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "locator": {
+        "kind": "corporate",
+        "code": "企業-1112",
+        "hallLabel": "西4"
+      },
+      "dates": [
+        "2027-05-01",
+        "2027-05-02",
+        "2027-05-03"
+      ],
+      "organizer": "示例企业乙",
+      "works": [
+        "虚构作品三",
+        "虚构作品四"
       ]
     }
   ],
@@ -272,6 +297,208 @@
         }
       ],
       "visitRule": "any_one"
+    },
+    {
+      "id": "checkin",
+      "name": "三处打卡换徽章",
+      "kind": "task",
+      "placeId": "corp-1111",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "summary": "集齐三个印章，换随机徽章一枚。",
+      "participants": [],
+      "sessions": [
+        {
+          "id": "all",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "10:30",
+          "end": "15:30",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one",
+      "requirements": [
+        "关注官方账号",
+        "每人每天一次"
+      ],
+      "works": [
+        "虚构作品一"
+      ]
+    },
+    {
+      "id": "off-1",
+      "name": "示例出演者丙｜示例企业乙",
+      "kind": "photo",
+      "placeId": "corp-1112",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [
+        {
+          "name": "示例出演者丙",
+          "role": "虚构角色F",
+          "kind": "official_coser",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "a",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "11:00",
+          "end": "11:30",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        },
+        {
+          "id": "b",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "14:00",
+          "end": "14:30",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one",
+      "works": [
+        "虚构作品三"
+      ]
+    },
+    {
+      "id": "off-2",
+      "name": "示例出演者丁｜示例企业乙",
+      "kind": "photo",
+      "placeId": "corp-1112",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [
+        {
+          "name": "示例出演者丁",
+          "role": "虚构角色G",
+          "kind": "official_coser",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "a",
+          "date": "2027-05-01",
+          "kind": "range",
+          "start": "11:30",
+          "end": "12:30",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one",
+      "works": [
+        "虚构作品三"
+      ]
+    },
+    {
+      "id": "off-3",
+      "name": "示例出演者戊｜示例企业乙",
+      "kind": "photo",
+      "placeId": "corp-1112",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [
+        {
+          "name": "示例出演者戊",
+          "role": "虚构角色H",
+          "kind": "official_coser",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "a",
+          "date": "2027-05-01",
+          "kind": "unknown",
+          "confidence": "tentative",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ],
+          "note": "约 14:00–16:00，以现场为准"
+        }
+      ],
+      "visitRule": "any_one",
+      "works": [
+        "虚构作品四"
+      ]
+    },
+    {
+      "id": "stage-2",
+      "name": "示例出演者丙｜示例企业乙舞台",
+      "kind": "stage",
+      "placeId": "corp-1112",
+      "confidence": "confirmed",
+      "state": "active",
+      "sourceIds": [
+        "src-notice"
+      ],
+      "participants": [
+        {
+          "name": "示例出演者丙",
+          "role": "虚构角色F",
+          "kind": "official_coser",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "one",
+          "date": "2027-05-01",
+          "kind": "fixed",
+          "start": "15:00",
+          "end": "15:30",
+          "confidence": "confirmed",
+          "state": "active",
+          "sourceIds": [
+            "src-notice"
+          ]
+        }
+      ],
+      "visitRule": "any_one",
+      "works": [
+        "虚构作品三"
+      ]
     },
     {
       "id": "cos-1",

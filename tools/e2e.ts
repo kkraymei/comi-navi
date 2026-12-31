@@ -755,6 +755,8 @@ async function info(browser: Browser): Promise<void> {
   const tab = (n: string) => p.locator('.tabs button', { hasText: n }).click(), view = (n: string) => sheet.getByRole('radio', { name: n, exact: true }).click();
   const says = (l: typeof modal, re: RegExp, why: string) => until(async () => re.test(await l.innerText()), why);
   const row = (n: string) => sheet.locator('.info-list > li', { hasText: n }).first();
+  /** 展开某家企业（或社团）；已经展开的不动 */
+  const card = async (n: string) => { const b = sheet.locator('.info-card', { hasText: n }).first().locator('> .info-main'); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); };
   const file = async (f: string | { name: string; mimeType: string; buffer: Buffer }) => { await modal.locator('input[type=file]').first().setInputFiles(f); };
 
   await step(s, '导入资料文件：预览、待定位单列，确认后写入', async () => {
@@ -762,22 +764,40 @@ async function info(browser: Browser): Promise<void> {
     await shot(p, 'info-empty');
     await sheet.getByRole('button', { name: '选择文件' }).click();
     await file(demoFile);
-    await says(modal, /新增 16，更新 0，未变 0，待定位 1/, '预览的数量不对');
+    await says(modal, /新增 22，更新 0，未变 0，待定位 1/, '预览的数量不对');
     await shot(p, 'info-preview');
     await modal.getByRole('radio', { name: '待定位' }).click();
     await says(modal, /资料写的是 南3，地图上在 西4/, '没有列出馆号冲突');
-    await modal.getByRole('button', { name: '导入 16 项' }).click();
+    await modal.getByRole('button', { name: '导入 22 项' }).click();
     await modal.waitFor({ state: 'detached' });
-    await says(sheet, /限定扇子派发/, '资料没有显示');
+    await says(sheet, /虚构社团/, '资料没有显示');
     await shot(p, 'info-list');
+  });
+  await step(s, '按企业归类：收起时只有简介和数量，展开后显示全部', async () => {
+    const a = sheet.locator('.info-card', { hasText: '示例企业甲' }), b = sheet.locator('.info-card', { hasText: '示例企业乙' });
+    assert(await sheet.locator('.info-card').count() === 4 && await sheet.locator('.info-card .info-list').count() === 0, `应当是收起的 4 组：${await sheet.innerText()}`);
+    assert(/新作试玩与舞台，每天两场摄影会。\n企業-1111 · 舞台活动 1 · 打卡\/任务\/领取 2 · Coser 2 位 · 其它活动 1 · 物料与特典 2/.test(await a.innerText()), `简介不对：${await a.innerText()}`);
+    await card('示例企业甲');
+    assert(/舞台活动\n新作舞台[\s\S]*打卡\/任务\/领取[\s\S]*三处打卡换徽章[\s\S]*关注官方账号[\s\S]*Coser 出场[\s\S]*示例出演者甲[\s\S]*物料与特典[\s\S]*单笔消费满 3000 日元/.test(await a.innerText()), `展开后内容不全：${await a.innerText()}`);
+    await card('示例企业乙');
+    // 同一人的摄影与舞台合成一行；只写在备注里的时间也显示
+    assert(await b.locator('.info-list > li', { hasText: '示例出演者丙' }).count() === 2, '应当是舞台一条、Coser 一条');
+    assert(/11:00–11:30 摄影、14:00–14:30 摄影、15:00–15:30 舞台/.test(await b.innerText()) && /约 14:00–16:00/.test(await b.innerText()), `Coser 时段不对：${await b.innerText()}`);
+    await shot(p, 'info-company');
+    await a.locator('> .info-main').click(); await b.locator('> .info-main').click();
+    assert(await sheet.locator('.info-card .info-list').count() === 0, '没有收起');
+    await sheet.getByRole('button', { name: /^打卡\/任务\/领取/ }).click();
+    await says(sheet, /示例企业甲/, '筛选后没有打卡任务'); assert(!(await sheet.innerText()).includes('示例企业乙'), '筛选没有生效');
+    await sheet.getByRole('button', { name: /^打卡\/任务\/领取/ }).click();
+    await sheet.getByRole('searchbox').fill('纸袋'); await row('企业甲纸袋').waitFor(); assert(await sheet.locator('.info-list > li').count() === 1, '搜索应当只留下符合的'); await sheet.getByRole('searchbox').fill('');
   });
   await step(s, '重复导入没有变化', async () => {
     await sheet.getByRole('button', { name: '导入', exact: true }).click(); await file(demoFile);
-    await says(modal, /新增 0，更新 0，未变 16/, '重复导入应当没有变化');
+    await says(modal, /新增 0，更新 0，未变 22/, '重复导入应当没有变化');
     await modal.getByRole('button', { name: '关闭' }).click();
   });
   await step(s, '馆号冲突要核对后才定位', async () => {
-    await row('馆号写错的示例').locator('.info-main').click();
+    await sheet.locator('.info-card', { hasText: '馆号写错的示例' }).waitFor(); await card('馆号写错的示例'); await row('馆号写错的示例').locator('.info-main').click();
     assert(!(await row('馆号写错的示例').getByRole('button', { name: '在地图上查看' }).count()), '没有确认就给了位置');
     await row('馆号写错的示例').getByRole('button', { name: /核对过了/ }).click();
     await row('馆号写错的示例').getByRole('button', { name: '在地图上查看' }).waitFor();
@@ -788,6 +808,8 @@ async function info(browser: Browser): Promise<void> {
     assert(/在场，到 13:00/.test(await row('示例 Coser 甲').innerText()), '应当在场');
     assert(/12:30 起/.test(await row('示例 Coser 乙').innerText()), '应当稍后到');
     assert(/时间未公布/.test(await row('示例 Coser 丙').innerText()), '时间应当是未公布');
+    assert(await sheet.locator('.info-list > li', { hasText: '示例出演者丙' }).count() === 1, '同一人应当只有一行');
+    assert(/示例企业乙[\s\S]*虚构作品三[\s\S]*示例出演者丁[\s\S]*虚构作品四[\s\S]*示例出演者戊/.test(await sheet.innerText()), '同一企业的 Coser 没有按作品归在一起');
     await shot(p, 'coser');
     await sheet.getByRole('button', { name: /^现在在场/ }).click();
     assert(!(await sheet.innerText()).includes('示例 Coser 乙'), '筛选没有生效');
@@ -821,6 +843,7 @@ async function info(browser: Browser): Promise<void> {
     await row('小夜').getByRole('button', { name: /加入清单/ }).click();
     await row('示例 Coser 乙').getByRole('button', { name: /加入清单/ }).click();
     await view('活动资料');
+    await card('示例企业甲'); await card('虚构社团');
     await row('新作舞台').getByRole('button', { name: /加入清单/ }).click();
     await row('首日海报').getByRole('button', { name: /加入清单/ }).click();
     await until(async () => /已售罄/.test(await p.locator('.toasts').innerText()), '售罄的不应加入');
@@ -837,11 +860,12 @@ async function info(browser: Browser): Promise<void> {
   await step(s, '地图：区域标记与卡片，屋顶不能导航', async () => {
     await tab('地图');
     await p.locator('#search').fill('示例 Coser 丙');
-    await p.locator('.hits button[role]').first().click();
+    await p.locator('.hits button[role]', { hasText: '示例 Coser 丙' }).first().click();
     await says(sheet, /没有可靠的通行数据/, '屋顶没有提示');
     assert(await sheet.getByRole('button', { name: '导航' }).isDisabled(), '屋顶不应能导航');
     await p.locator('#search').fill('示例 Coser 甲');
-    await p.locator('.hits button[role]').first().click();
+    // 等新结果出来再点，否则机器忙时会点到上一次的结果
+    await p.locator('.hits button[role]', { hasText: '示例 Coser 甲' }).first().click();
     await says(sheet, /东8|東8/, '没有打开 Cosplay 区');
     await shot(p, 'info-map');
   });
@@ -857,7 +881,7 @@ async function info(browser: Browser): Promise<void> {
     await modal.getByRole('button', { name: '下一步' }).click();
     await modal.getByRole('button', { name: '导入 2 项' }).click();
     await modal.waitFor({ state: 'detached' });
-    await says(sheet, /测试甲/, '表格没有写入');
+    await says(sheet, /测试甲|企業-1112/, '表格没有写入'); await view('Coser'); await says(sheet, /测试甲/, '写着摄影的出演者应当列在 Coser');
     await view('活动资料');
     await sheet.getByRole('button', { name: '撤销最近一次导入' }).click();
     await until(async () => !(await sheet.innerText()).includes('测试甲'), '没有撤销');
