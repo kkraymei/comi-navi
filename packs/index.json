@@ -25,11 +25,11 @@
   {
    "type": "venue",
    "id": "tokyo-big-sight",
-   "version": "2026.12.31.5",
+   "version": "2026.12.31.6",
    "name": "东京 Big Sight（东京国际展示场）",
    "file": "venues/tokyo-big-sight/tokyo-big-sight.venue.json",
-   "size": 540941,
-   "sha256": "3974f2e538d97484621bef6af6c6a452d4b70854c3436c7f74a82df6d3fbfbe3"
+   "size": 621190,
+   "sha256": "9c953bb83675783abc4c8804ea27fa0c13b4556717c931dc79c6da3bc9651797"
   }
  ]
 }

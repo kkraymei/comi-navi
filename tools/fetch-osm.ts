@@ -32,7 +32,8 @@ if (from) raw = JSON.parse(fs.readFileSync(from, 'utf8'));
 else {
   const bb = box.map((v) => v.toFixed(5)).join(',');
   // 线路关系只要成员编号，不能递归，否则会把全城的公交道路都取回来
-  const q = `[out:json][timeout:120][bbox:${bb}];(way[building];way["building:part"];way[highway];way[railway];way[indoor](${coreBox});way[man_made=bridge];way[leisure];way[amenity=parking];relation[building];)->.g;(way[building](${wide});way[highway~"^(motorway|trunk|primary)$"](${wide});way[natural~"^(coastline|water)$"](${wide});relation[natural=water](${wide});)->.h;(.g;.g >;node[shop=convenience](${coreBox});node[amenity](${coreBox});node[railway~"^(station|subway_entrance)$"];node[highway=bus_stop];relation[route=bus];.h;.h >;);out body;`;
+  // 不用全局 [bbox]：它会与每条语句自己的范围取交集，远景外圈会缺一块
+  const q = `[out:json][timeout:120];(way[building](${bb});way["building:part"](${bb});way[highway](${bb});way[railway](${bb});way[indoor](${coreBox});way[man_made=bridge](${bb});way[leisure](${bb});way[amenity=parking](${bb});relation[building](${bb});)->.g;(way[building](${wide});way[highway~"^(motorway|trunk|primary)$"](${wide});way[natural~"^(coastline|water)$"](${wide});relation[natural=water](${wide});)->.h;(.g;.g >;node[shop=convenience](${coreBox});node[amenity](${coreBox});node[railway~"^(station|subway_entrance)$"](${bb});node[highway=bus_stop](${bb});relation[route=bus](${bb});.h;.h >;);out body;`;
   const endpoint = process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter';
   console.log(`请求 ${endpoint} …`);
   const res = await fetch(endpoint, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { 'user-agent': 'map-data-tools/1.0' }, signal: AbortSignal.timeout(180_000) });

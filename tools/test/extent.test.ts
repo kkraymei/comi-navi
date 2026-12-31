@@ -42,11 +42,18 @@ describe('圆形范围的裁剪', () => {
 
 describe('可观察范围', () => {
   const stops = venue.pois.filter((p) => p.kind === 'station' || p.kind === 'bus');
-  it('以会议塔为中心，半径到最远的交通站点；所有地点与道路都在圆内', () => {
-    expect(Math.max(...stops.map((p) => away(p.at)))).toBeGreaterThan(radius - 3);
+  it('以会议塔为中心，半径 2 公里，最远的交通站点靠近圆周；所有地点与道路都在圆内', () => {
+    expect(radius).toBe(2000);
+    expect(Math.max(...stops.map((p) => away(p.at)))).toBeGreaterThan(radius - 50);
     for (const p of [...venue.pois, ...venue.parking!]) expect(inExtent(venue, p.at), p.name).toBe(true);
     for (const [x, y] of venue.network.nodes) expect(away([x!, y!])).toBeLessThanOrEqual(radius + 0.1);
     for (const b of venue.basemap) if (!/^(land|water|building)$/.test(b.kind)) for (const p of b.points) expect(away(p), b.kind).toBeLessThanOrEqual(radius + 0.2);
+  });
+  it('远景外圈完整：圆的外接方框以外也有数据', () => {
+    // 方框是按经纬度取的，超出它的部分曾经整块缺失
+    const geo = new GeoFrame(venue.georef), at = venue.far!.map((b) => geo.toLngLat(b.points[0]!)), c = geo.toLngLat(venue.extent!.center);
+    const lat = 111_000, half = radius * (Math.abs(Math.cos(venue.georef.bearing * Math.PI / 180)) + Math.abs(Math.sin(venue.georef.bearing * Math.PI / 180)));
+    expect(at.filter((p) => (p[1] - c[1]) * lat > half + 50).length).toBeGreaterThan(5);
   });
   it('远景在圆外，精度较低，数量适合手机', () => {
     const far = venue.far!, blocks = far.filter((b) => b.kind === 'building');

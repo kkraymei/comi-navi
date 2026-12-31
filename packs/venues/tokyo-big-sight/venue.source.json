@@ -2,7 +2,7 @@
   "format": "cmmap.venue-source",
   "schema": 1,
   "id": "tokyo-big-sight",
-  "version": "2026.12.31.5",
+  "version": "2026.12.31.6",
   "name": {"ja":"東京ビッグサイト","zh":"东京 Big Sight（东京国际展示场）","en":"Tokyo Big Sight"},
   "georef": {"origin":[139.7945,35.63],"bearing":146.4543},
   "levels": [
@@ -11,7 +11,7 @@
     {"id":"4F","name":"4F","ordinal":4,"elevation":15}
   ],
   "view": {"center":[-240,90],"zoom":15.6},
-  "extent": {"center":[45.5,-1.7],"radius":1871,"surround":900},
+  "extent": {"center":[45.5,-1.7],"radius":2000,"surround":900},
   "core": [[-760,-620],[460,480]],
   "conditions": [
     {"id":"crosswalk-we","label":"西→东 室外人行横道","note":"仅可由西向东，通常在中午过后开放，当日可能随时关闭。以现场工作人员指示为准。","defaultEnabled":false,"hours":["12:00","16:00"]},
@@ -340,6 +340,16 @@
   ],
   "i18n": {
     "zh": {
+      "ゆりかもめ 市場前駅": "百合海鸥线 市场前站",
+      "ゆりかもめ テレコムセンター駅": "百合海鸥线 电信中心站",
+      "市場前駅前": "市场前站前",
+      "豊洲市場前": "丰洲市场前",
+      "テレコムセンター駅前": "电信中心站前",
+      "東京国際クルーズターミナル駅前": "东京国际邮轮码头站前",
+      "国立研究開発法人 産業技術総合研究所": "产业技术综合研究所",
+      "辰巳の森緑道公園": "辰巳之森绿道公园",
+      "東京都立臨海青海特別支援学校": "东京都立临海青海特别支援学校",
+      "屋上緑化広場": "屋顶绿化广场",
       "豊洲市場": "丰洲市场",
       "青海二丁目": "青海二丁目",
       "シンボルプロムナード公園前": "象征散步道公园前",
@@ -389,6 +399,12 @@
       "りんかい線 東京テレポート駅": "临海线 东京电讯港站"
     },
     "en": {
+      "市場前駅前": "Shijo-mae Station",
+      "豊洲市場前": "Toyosu Market",
+      "国立研究開発法人 産業技術総合研究所": "AIST (National Institute of Advanced Industrial Science and Technology)",
+      "辰巳の森緑道公園": "Tatsumi no Mori Greenway Park",
+      "東京都立臨海青海特別支援学校": "Rinkai Aomi Special Needs School",
+      "屋上緑化広場": "Rooftop Garden Plaza",
       "豊洲市場": "Toyosu Market",
       "青海二丁目": "Aomi 2-chome",
       "シンボルプロムナード公園前": "Symbol Promenade Park",

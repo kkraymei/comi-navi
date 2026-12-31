@@ -15,7 +15,7 @@ describe('从车站到会场入口', () => {
     expect(access.entrances.map((e) => poi(e.poi).level)).toEqual(['2F', '1F']);
   });
   it('每个车站都能走到每个入口，距离合理', () => {
-    expect(stations.length).toBe(8);
+    expect(stations.length).toBe(10);
     for (const s of stations) for (const e of access.entrances) {
       const to = poi(e.poi), p = route(s, to), d = Math.hypot(s.at[0] - to.at[0], s.at[1] - to.at[1]);
       expect(p, `${s.name} → ${e.name}`).not.toBeNull();
