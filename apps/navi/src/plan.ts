@@ -162,7 +162,15 @@ export async function restoreSession(): Promise<void> {
   }
   if (target?.kind === 'place' && Date.now() - (target.savedAt ?? 0) < 6 * 3600_000) startPlace(target, target.from);
 }
-export function clearPlan(): void { set({ plan: null, nav: null }); void db.setKv(key(), null); persistNav(); }
+export async function clearPlan(): Promise<void> {
+  const { plan, nav } = get(), k = key(), saved = await db.getKv<Session>(k);
+  set({ plan: null, nav: null }); persistNav();
+  await db.setKv(k, null);
+  toast(tr('已清除路线'), { label: tr('撤销'), run: () => {
+    if (saved) void db.setKv(k, saved).catch(console.warn);
+    if (key() === k && !get().plan) { set({ plan, nav }); persistNav(); }
+  } });
+}
 
 // ───────────── 导航 ─────────────
 

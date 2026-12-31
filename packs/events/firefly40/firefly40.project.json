@@ -1,0 +1,173 @@
+{
+  "format": "cmmap.project",
+  "schema": 1,
+  "event": {
+    "id": "firefly40",
+    "version": "2027.1.1",
+    "name": {
+      "ja": "第40届广州萤火虫动漫游戏嘉年华",
+      "zh": "第 40 届广州萤火虫动漫游戏嘉年华（2027 年 1 月）",
+      "en": "40th Guangzhou Firefly ACG Festival (Jan 2027)"
+    },
+    "venue": {
+      "id": "poly-pwtc",
+      "minVersion": "2027.1.1"
+    },
+    "timezone": "Asia/Shanghai",
+    "currency": "CNY",
+    "days": [
+      {
+        "id": 1,
+        "date": "2027-01-01",
+        "label": "第 1 天",
+        "weekday": "金",
+        "hours": {
+          "circle": [
+            "09:00",
+            "17:00"
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "date": "2027-01-02",
+        "label": "第 2 天",
+        "weekday": "土",
+        "hours": {
+          "circle": [
+            "09:00",
+            "17:00"
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "date": "2027-01-03",
+        "label": "第 3 天",
+        "weekday": "日",
+        "hours": {
+          "circle": [
+            "09:00",
+            "17:00"
+          ]
+        }
+      }
+    ],
+    "numbering": {
+      "pad": 2,
+      "splits": []
+    },
+    "halls": [
+      {
+        "hall": "1",
+        "label": "1号馆",
+        "space": "h1"
+      },
+      {
+        "hall": "2",
+        "label": "2号馆",
+        "space": "h2"
+      },
+      {
+        "hall": "3",
+        "label": "3号馆",
+        "space": "h3"
+      },
+      {
+        "hall": "4",
+        "label": "4号馆",
+        "space": "h4"
+      },
+      {
+        "hall": "5",
+        "label": "5号馆",
+        "space": "h5"
+      },
+      {
+        "hall": "6",
+        "label": "6号馆",
+        "space": "h6"
+      }
+    ],
+    "usage": [
+      {
+        "space": "h1",
+        "use": "circle"
+      },
+      {
+        "space": "h2",
+        "use": "circle"
+      },
+      {
+        "space": "h3",
+        "use": "circle"
+      },
+      {
+        "space": "h4",
+        "use": "circle"
+      },
+      {
+        "space": "h5",
+        "use": "circle"
+      },
+      {
+        "space": "h6",
+        "use": "circle"
+      }
+    ],
+    "closedPortals": [],
+    "conditions": [],
+    "access": {
+      "entrances": [
+        {
+          "poi": "v13",
+          "name": "地铁口（B1）",
+          "note": "主办方的购票说明建议乘地铁 8 号线到琶洲站，从 PWTC 出口前往。"
+        },
+        {
+          "poi": "v12",
+          "name": "东入口",
+          "note": "主办方尚未公布指定入口。"
+        },
+        {
+          "poi": "v14",
+          "name": "西入口",
+          "note": "主办方尚未公布指定入口。"
+        }
+      ],
+      "recommended": "v16",
+      "note": "实名制入场，请携带购票时登记的身份证件原件。每天 09:00–17:00，16:00 停止检票，单日一次入场。"
+    },
+    "i18n": {
+      "en": {
+        "第 1 天": "Day 1",
+        "第 2 天": "Day 2",
+        "第 3 天": "Day 3",
+        "地铁口（B1）": "Metro (B1)",
+        "东入口": "East",
+        "西入口": "West",
+        "主办方的购票说明建议乘地铁 8 号线到琶洲站，从 PWTC 出口前往。": "The organizer suggests Metro Line 8 to Pazhou Station and the PWTC exit.",
+        "主办方尚未公布指定入口。": "The organizer has not announced a designated entrance.",
+        "实名制入场，请携带购票时登记的身份证件原件。每天 09:00–17:00，16:00 停止检票，单日一次入场。": "Real-name entry: bring the original ID used to buy the ticket. 09:00–17:00 daily, last admission 16:00, one entry per day.",
+        "截至 2026 年 12 月 31 日没有找到主办方公开的平面图，因此没有逐个摊位的位置；写明馆号的编号（如「4号馆H02」）只标到所在的馆。": "As of December 31, 2026 no public floor plan was found, so individual booth positions are not available. Codes that name a hall (such as 4号馆H02) are shown at hall level only.",
+        "各馆的主题分区与指定入场口尚未核实，以主办方公告为准。": "Hall themes and designated entrances are unverified; follow the organizer’s announcements.",
+        "馆内通道为估算用的示意线，不代表现场布置。": "Lines inside halls are schematic, for time estimates only.",
+        "bilibili 会员购：第 40 届广州萤火虫（日期、时间、入场须知）": "bilibili ticket page: 40th Guangzhou Firefly (dates, hours, entry rules)"
+      }
+    },
+    "notes": [
+      "截至 2026 年 12 月 31 日没有找到主办方公开的平面图，因此没有逐个摊位的位置；写明馆号的编号（如「4号馆H02」）只标到所在的馆。",
+      "各馆的主题分区与指定入场口尚未核实，以主办方公告为准。",
+      "馆内通道为估算用的示意线，不代表现场布置。"
+    ],
+    "references": [
+      {
+        "title": "bilibili 会员购：第 40 届广州萤火虫（日期、时间、入场须知）",
+        "url": "https://show.bilibili.com/platform/detail.html?id=1007711",
+        "retrieved": "2026-12-31"
+      }
+    ]
+  },
+  "sources": [],
+  "frames": []
+}

@@ -38,7 +38,7 @@ export function AccessDialog() {
     const size = p.kind === 'parking' ? s.venue!.parking!.find((x) => x.id === p.id)?.capacity : undefined;
     return (
       <button key={p.id} type="button" className="cell nav row access-row" disabled={!path} onClick={() => go(placeOfPoi(p))}>
-        <span className="grow"><b>{tn(p.name)}{p.id === access?.recommended ? <em className="tag">{tr('官方推荐')}</em> : null}</b><small>{[cost(path), size && tr('{0} 个车位', [size]), p.note && tn(p.note)].filter(Boolean).join(' · ')}{p.lines ? <> · <span lang="ja">{p.lines.join(' · ')}</span></> : null}</small></span>
+        <span className="grow"><b>{tn(p.name)}{p.id === access?.recommended ? <em className="tag">{tr('官方推荐')}</em> : null}</b><small>{[cost(path), size && tr('{0} 个车位', [size]), p.note && tn(p.note)].filter(Boolean).join(' · ')}{p.lines ? <> · <span lang={s.event!.timezone === 'Asia/Tokyo' ? 'ja' : 'zh'}>{p.lines.join(' · ')}</span></> : null}</small></span>
         <Icon name="chevron" size={16} />
       </button>
     );
@@ -60,7 +60,7 @@ export function AccessDialog() {
         {lots.length ? (
           <>
             {access?.car ? <p className="warn">{tn(access.car)}</p> : null}
-            <Group title={tr('附近公共停车场')} note={tr('东京 Big Sight 自有的停车场没有列出：官网 2026 年 12 月 31 日显示均为包场或停用。开放时间与收费以运营方公告为准。')}>{lots.map(row)}</Group>
+            <Group title={tr('附近公共停车场')} note={s.venue!.parkingNote ? tn(s.venue!.parkingNote) : tr('开放时间与收费以运营方公告为准。')}>{lots.map(row)}</Group>
           </>
         ) : null}
       </div>

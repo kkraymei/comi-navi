@@ -1,7 +1,7 @@
 /**
  * 端到端验收：用本机 Edge（或 Chrome）运行生产构建，逐项走完主要流程。
  *   npm run build && npm run e2e            全部
- *   node tools/e2e.ts --only navi           只测导航 App（info 活动资料与 Coser，pdf 由 PDF 生成地图，editor 编辑器，blank 从空白工程重建）
+ *   node tools/e2e.ts --only navi           只测导航 App（touch 手势、菜单与大字号，info 活动资料与 Coser，halls 编号只标到馆的展会，pdf 由 PDF 生成地图，editor 编辑器，blank 从空白工程重建）
  *   加 --shots <目录> 保存截图；加 --slow 4 把 CPU 降速 4 倍，用来找只在慢电脑上出现的问题
  */
 import fs from 'node:fs';
@@ -9,6 +9,7 @@ import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
+import { checked, look, pick } from './menu.ts';
 import { ROOT } from './paths.ts';
 import { serve } from './serve.ts';
 
@@ -144,7 +145,7 @@ async function navi(browser: Browser): Promise<void> {
   });
   await step(s, '批量导入：识别、修正建议、写入清单', async () => {
     await tab('清单');
-    await p.getByRole('button', { name: '批量导入' }).first().click();
+    await pick(p, '批量导入');
     await p.locator('#import-text').fill('1日目\n東シ45b 青空工房 ¥1500 ★★★ #新刊\n東ト20 夜行书店 ★★ 13:00前\n西ぬ03a 远山社 ¥800\n南c12 小径\n企業1111 立牌\n東A-18a 七号馆\n東め03a 写错的');
     await until(async () => /识别 7 条，1 条需要处理/.test(await modal.innerText()), '识别数量不对');
     await shot(p, 'import');
@@ -209,7 +210,7 @@ async function navi(browser: Browser): Promise<void> {
     assert(p.url() === at && (await p.locator('.locate-btn').isVisible()), '返回键离开了页面');
   });
   await step(s, '入场路线叠加层：打开、停车场卡片、重新载入后保留、关闭', async () => {
-    const toggle = p.getByRole('button', { name: '入场路线与停车场' }), on = async () => (await toggle.getAttribute('aria-pressed')) === 'true';
+    const toggle = { click: () => pick(p, '入场路线与停车场', '地图选项') }, on = () => checked(p, '入场路线与停车场');
     await tab('地图');
     assert(!(await on()), '叠加层应当默认关闭');
     await toggle.click();
@@ -285,11 +286,12 @@ async function navi(browser: Browser): Promise<void> {
   });
   await step(s, '楼层与 2D / 3D / 全馆切换', async () => {
     await tab('地图');
-    for (const n of ['3D', '全馆', '2D', '4F', '2F', '1F']) { await p.getByRole('radio', { name: n, exact: false }).first().click(); await p.waitForTimeout(350); if (n === '3D' || n === '全馆') await shot(p, n === '3D' ? 'map-3d' : 'map-stack'); }
+    for (const n of ['3D', '全馆', '2D'] as const) { await look(p, n); await p.waitForTimeout(350); if (n !== '2D') await shot(p, n === '3D' ? 'map-3d' : 'map-stack'); }
+    for (const n of ['4F', '2F', '1F']) { await p.getByRole('radio', { name: n }).click(); await p.waitForTimeout(350); }
     assert(await p.evaluate(() => { const c = document.querySelector('canvas'); return !!c && c.width > 0; }), '地图画布丢失');
   });
   await step(s, '可观察范围是圆：缩到最小、拖到边缘都离不开，圆外不能放点', async () => {
-    await tab('地图'); await p.getByRole('radio', { name: '2D' }).click(); await p.waitForTimeout(600);
+    await tab('地图'); await look(p, '2D'); await p.waitForTimeout(600);
     const map = p.locator('.map canvas'), box = (await map.boundingBox())!, mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await p.mouse.move(mid.x, mid.y);
     for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, 900); await p.waitForTimeout(60); }
@@ -304,7 +306,7 @@ async function navi(browser: Browser): Promise<void> {
     await p.waitForTimeout(1200); await shot(p, 'extent-edge');
     assert(await press(mid.x + 20, mid.y - 60), '拖过了圆的边缘');
     await p.locator('.sheet').getByRole('button', { name: '关闭', exact: true }).click();
-    await p.getByRole('radio', { name: '全馆' }).click(); await p.waitForTimeout(900); await p.getByRole('radio', { name: '2D' }).click(); await p.waitForTimeout(600);
+    await look(p, '全馆'); await p.waitForTimeout(900); await look(p, '2D'); await p.waitForTimeout(600);
   });
   await step(s, '地图点选添加自定义标记', async () => {
     await tab('清单');
@@ -326,7 +328,7 @@ async function navi(browser: Browser): Promise<void> {
 
   let link = '', zip = '';
   await step(s, '分享链接与完整备份', async () => {
-    await p.getByRole('button', { name: '导出与分享' }).click();
+    await pick(p, '导出与分享');
     await modal.locator('svg.qr').waitFor();
     await shot(p, 'share');
     await modal.getByRole('button', { name: '复制链接' }).click();
@@ -351,7 +353,7 @@ async function navi(browser: Browser): Promise<void> {
     assert(!q.url().includes('#s='), '分享内容留在地址栏');
   });
   await step(other.s, '导入备份文件：合并重复、带回图片', async () => {
-    await q.getByRole('button', { name: '批量导入' }).first().click();
+    await pick(q, '批量导入');
     await qModal.locator('input[type=file]').setInputFiles(zip);
     await until(async () => /重复 7 条，图片 1 张/.test(await qModal.innerText()), '没有识别出重复条目与图片');
     await qModal.getByRole('radio', { name: '用新的覆盖' }).click();
@@ -408,13 +410,16 @@ async function navi(browser: Browser): Promise<void> {
     assert(seen.every((h) => !h.cookie && !h.referer && !h.authorization), '检查更新的请求带上了多余信息');
   });
   await step(other.s, '错误的数据包被拒绝，现有数据不受影响', async () => {
-    const before = await q.locator('.packs li').count();
+    await q.locator('.more').getByRole('button', { name: /^地图数据包/ }).click();
+    const packs = q.getByRole('dialog'), before = await packs.locator('.packs li').count();
+    assert(before > 0, '数据包页是空的');
     for (const [name, text] of [['a.json', '{'], ['b.json', '{"format":"x"}'], ['c.json', JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(dist, 'packs/demo.event.json'), 'utf8')), desks: null })]] as const) {
-      await q.locator('.more input[type=file]').first().setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
+      await packs.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
       await until(async () => /无法导入/.test(await q.locator('.toasts').innerText()), `${name} 没有被拒绝`);
       await q.waitForTimeout(150);
     }
-    assert((await q.locator('.packs li').count()) === before, '数据包数量变了');
+    assert((await packs.locator('.packs li').count()) === before, '数据包数量变了');
+    await packs.getByRole('button', { name: '关闭', exact: true }).click();
   });
   await step(other.s, '已安装的数据包损坏时退回内置地图', async () => {
     await q.getByLabel('当前展会').selectOption('demo');
@@ -449,6 +454,73 @@ async function navi(browser: Browser): Promise<void> {
   });
   await wide.ctx.close();
   server.closeAllConnections(); server.close();
+}
+
+// ───────────────────────── 手势、菜单、多选、大字号 ─────────────────────────
+
+async function touch(browser: Browser): Promise<void> {
+  const port = 4198, url = `http://localhost:${port}/`, server = await serve(path.join(ROOT, 'apps/navi/dist'), port);
+  const ctx = await browser.newContext(MOBILE);
+  await ctx.route((u) => u.hostname !== 'localhost', (r) => r.abort());
+  ctx.setDefaultTimeout(6000 * slow);
+  const p = await ctx.newPage(), errors: string[] = [], s: Suite = { name: 'touch', page: p, errors };
+  watch(p, errors); await throttle(p);
+  await p.goto(url); await p.locator('.locate-btn').waitFor();
+  const cdp = await ctx.newCDPSession(p), sheet = p.locator('.sheet'), modal = p.getByRole('dialog'), body = p.locator('.sheet-body');
+  const tab = (n: string) => p.locator('.tabs button', { hasText: n }).click();
+  /** 手指竖向滑动：位移、步数与每步间隔决定快慢 */
+  const swipe = async (x: number, y: number, dy: number, steps = 6, ms = 12) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * i) / steps }] }); await p.waitForTimeout(ms); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(450);
+  };
+  const snap = (v: string) => until(async () => (await sheet.getAttribute('data-snap')) === v, `面板没有停在 ${v}`);
+  await step(s, '面板：拖柄、标题栏都能拖，最低处继续下拉收起', async () => {
+    await tab('更多'); await snap('full');
+    await body.evaluate((e) => e.scrollTo(0, 300)); await until(async () => (await sheet.getAttribute('data-scrolled')) !== null, '大标题没有收起'); await shot(p, 'touch-collapsed');
+    await tab('更多'); await until(async () => (await body.evaluate((e) => e.scrollTop)) === 0, '再点标签没有回到顶部');
+    await swipe(120, 60, 130, 5, 8); await snap('half');
+    await p.locator('.handle').click(); await snap('full'); await p.locator('.handle').click(); await snap('half'); await p.waitForTimeout(450);
+    await swipe(195, 440, 250, 12, 25); await snap('peek');
+    await swipe(195, 700, 70, 4, 8); await sheet.waitFor({ state: 'detached' });
+  });
+  await step(s, '卡片与弹窗：小幅下拉弹回，拉到底关闭；返回键先关菜单', async () => {
+    await p.locator('#search').fill('東シ45b'); await p.locator('.hits button').first().click(); const head = p.locator('.place-card > header'); await head.waitFor(); await p.waitForTimeout(450);
+    const y = (await head.boundingBox())!.y + 15;
+    await swipe(100, y, 40, 6, 40); assert(await head.count(), '小幅下拉就关掉了卡片');
+    await p.getByRole('button', { name: '更多操作' }).click(); await p.locator('.menu').waitFor(); await p.waitForTimeout(60); await p.goBack(); await p.locator('.menu').waitFor({ state: 'detached' }); assert(await head.count(), '返回键把卡片也关了');
+    await swipe(100, y, 200, 5, 8); await head.waitFor({ state: 'detached' });
+    await p.locator('.locate-btn').click(); await modal.waitFor(); await p.waitForTimeout(450);
+    await swipe(80, 40, 60, 6, 40); assert(await modal.count(), '小幅下拉就关掉了弹窗');
+    await swipe(80, 40, 400); await modal.waitFor({ state: 'detached' });
+  });
+  await step(s, '地图选项：正北朝上与指南针', async () => {
+    assert(!(await checked(p, '正北朝上')), '一开始不该是正北朝上');
+    await pick(p, '正北朝上', '地图选项'); await p.locator('.compass').waitFor(); await p.waitForTimeout(700); assert(await checked(p, '正北朝上'), '没有转到正北'); await shot(p, 'touch-north');
+    await p.locator('.compass').click(); await p.locator('.compass').waitFor({ state: 'detached' });
+  });
+  await step(s, '菜单方向键；多选后批量修改；切换标签保留滚动位置；清除路线可撤销', async () => {
+    await tab('清单'); await p.getByRole('button', { name: '更多操作' }).click(); await p.keyboard.press('ArrowDown');
+    assert((await p.evaluate(() => document.activeElement?.textContent)) === '导出与分享', '方向键没有移动'); await p.keyboard.press('Escape'); await p.locator('.menu').waitFor({ state: 'detached' });
+    await pick(p, '批量导入'); await p.locator('#import-text').fill(Array.from({ length: 14 }, (_, i) => `東シ${i + 10}a 虚构${i} ¥500 ★★`).join('\n')); await modal.getByRole('button', { name: '导入 14' }).click(); await modal.waitFor({ state: 'detached' });
+    await pick(p, '选择多个'); for (const i of [0, 2]) await p.locator('.entries label').nth(i).click();
+    await p.getByRole('heading', { name: '已选 2 个' }).waitFor();
+    const bar = (await p.locator('.batch').boundingBox())!, tabs = (await p.locator('.tabs').boundingBox())!; assert(Math.abs(bar.y + bar.height - tabs.y) < 2, '工具栏没有贴在底部'); await shot(p, 'touch-select');
+    await pick(p, '必去', '批量设置优先级'); await until(async () => (await p.locator('.entries .p-badge', { hasText: '1' }).count()) === 2, '没有改优先级');
+    await body.evaluate((e) => e.scrollTo(0, 200)); await p.waitForTimeout(100); await tab('路线'); await tab('清单');
+    assert(Math.abs((await body.evaluate((e) => e.scrollTop)) - 200) < 3, '滚动位置丢了');
+    await tab('路线'); await p.locator('.plan-config .btn.primary').click(); await p.locator('.stops').waitFor();
+    await p.getByRole('button', { name: '清除路线' }).click(); await p.locator('.plan-config').waitFor(); await p.locator('.toast button', { hasText: '撤销' }).click(); await p.locator('.stops').waitFor();
+  });
+  await step(s, '字号放大 35%：各页没有横向溢出', async () => {
+    await p.addStyleTag({ content: ':root { font-size: 135% !important }' });
+    for (const n of ['清单', '路线', '更多', '地图']) {
+      await tab(n); await shot(p, `touch-big-${n}`);
+      const over = await p.evaluate(() => [...document.querySelectorAll('.sheet-body, .panel-head, .segmented, .tabs, .top, .group-body')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.className} ${e.textContent?.slice(0, 16)}`));
+      assert(!over.length, `${n} 溢出：${over.join('；')}`);
+    }
+  });
+  await ctx.close(); server.closeAllConnections(); server.close();
 }
 
 // ───────────────────────── 由 PDF 生成地图 ─────────────────────────
@@ -501,7 +573,8 @@ async function pdf(browser: Browser): Promise<void> {
     q.on('request', log);
     const dir = path.join(ROOT, 'packs/events/demo'), project = JSON.parse(fs.readFileSync(path.join(dir, 'demo.project.json'), 'utf8'));
     project.event = { ...project.event, id: 'mine', name: { ja: '自作サンプル', zh: '自制展会' }, sample: false };
-    await q.locator('.more input[type=file]').first().setInputFiles({ name: 'mine.project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
+    await q.locator('.more').getByRole('button', { name: /^地图数据包/ }).click();
+    await q.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: 'mine.project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
     await modal.locator('.pdfs li').waitFor();
     await modal.locator('input[type=file][accept*=pdf]').setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('hello') });
     await until(async () => /不是 PDF 文件/.test(await modal.innerText()), '没有拒绝假的 PDF');
@@ -888,13 +961,13 @@ async function info(browser: Browser): Promise<void> {
   });
   await step(s, '备份带上资料，另一台设备导入后时段还在；链接会说明放不下', async () => {
     await view('我的清单');
-    await sheet.getByRole('button', { name: '导出与分享' }).click();
+    await pick(p, '导出与分享');
     await says(modal, /有 3 条带活动时段/, '没有说明链接放不下时段');
     const [d] = await Promise.all([p.waitForEvent('download'), modal.getByRole('button', { name: '保存清单文件' }).click()]);
     const zip = path.join(tmp, 'info.zip'); await d.saveAs(zip);
     const other = await open('2027-05-01T12:10:00+09:00'), q = other.s.page, m = q.getByRole('dialog');
     await q.locator('.tabs button', { hasText: '清单' }).click();
-    await q.getByRole('button', { name: '批量导入' }).first().click();
+    await pick(q, '批量导入');
     await m.locator('input[type=file]').first().setInputFiles(zip);
     await until(async () => /附带 2 份活动资料/.test(await m.innerText()), '备份里没有资料');
     await m.getByRole('button', { name: '导入 3 条' }).click();
@@ -905,12 +978,120 @@ async function info(browser: Browser): Promise<void> {
   await ctx.close(); server.closeAllConnections(); server.close();
 }
 
+// ───────────────────────── 没有平面图、编号只标到馆的展会 ─────────────────────────
+
+async function halls(browser: Browser): Promise<void> {
+  const port = 4197, server = await serve(path.join(ROOT, 'apps/navi/dist'), port);
+  // 两个场馆互不相干，同时跑
+  await Promise.all([hallsAt(browser, port, 'pwtc'), hallsAt(browser, port, 'necc')]);
+  server.closeAllConnections(); server.close();
+}
+async function hallsAt(browser: Browser, port: number, part: 'pwtc' | 'necc'): Promise<void> {
+  const ctx = await browser.newContext({ ...MOBILE, timezoneId: 'Asia/Shanghai', serviceWorkers: 'block' });
+  await ctx.clock.setFixedTime(new Date('2027-01-01T10:00:00+08:00'));
+  await ctx.route((u) => u.hostname !== 'localhost', (r) => r.abort());
+  ctx.setDefaultTimeout(4000 * slow);
+  const p = await ctx.newPage(), errors: string[] = [], s: Suite = { name: `halls ${part}`, page: p, errors };
+  watch(p, errors); await throttle(p);
+  await p.goto(`http://localhost:${port}/`); await p.locator('.locate-btn').waitFor({ timeout: 20_000 });
+  const modal = p.getByRole('dialog'), sheet = p.locator('.sheet'), hits = p.locator('.hits');
+  const tab = (n: string) => p.locator('.tabs button', { hasText: n }).click();
+  const says = (l: typeof modal, re: RegExp, why: string) => until(async () => re.test(await l.innerText()), why);
+  const open = async (id: string) => { await tab('更多'); await p.getByLabel('当前展会').selectOption(id); await until(async () => (await p.getByLabel('当前展会').inputValue()) === id, '没有切换展会'); await tab('地图'); };
+  const find = async (q: string, code: string, hall: string) => {
+    await p.locator('#search').fill(q);
+    await until(async () => (await hits.innerText()).includes(code), `搜不到 ${q}`);
+    await hits.locator('button', { hasText: code }).first().click();
+    await says(sheet, new RegExp(`${code}[^]*${hall}[^]*没有摊位地图，只标到馆`), `${q} 没有标到 ${hall}`);
+  };
+  const floor = (n: string) => p.locator('.stack-ctl button', { hasText: n }).first().click();
+
+  if (part === 'pwtc') {
+  await step(s, '首次打开仍是示例展会；切到萤火虫后写明只标到馆', async () => {
+    await p.locator('.event-notice', { hasText: '示例展会' }).waitFor();
+    await open('firefly40');
+    await p.locator('.event-notice', { hasText: '编号只标到馆' }).waitFor();
+    assert(!(await p.locator('.search .kana-btn').count()), '没有假名编号的展会不应显示假名表');
+    await shot(p, 'halls-pwtc-map');
+  });
+  await step(s, '馆号写法：4号馆H02、4H02 都标到 4 号馆；没写馆号时说明怎么写', async () => {
+    await find('4H02', '4号馆H02', '4号馆'); await shot(p, 'halls-pwtc-card');
+    await p.getByRole('button', { name: '关闭' }).click();
+    await p.locator('#search').fill('H02');
+    await says(hits, /要写上馆号，例如 1号馆A01/, '没有说明写法');
+    await p.locator('#search').fill(''); await p.locator('#search').blur();
+  });
+  await step(s, '批量导入：标到馆，价格按人民币，认不出馆号的留待修正', async () => {
+    await tab('清单'); await pick(p, '批量导入');
+    await says(modal, /标到馆，例如/, '没有说明编号写法');
+    await modal.locator('textarea').fill('1号馆A01 虚构摊位甲 80元 ★★★\n1号馆B12 虚构摊位乙 ¥35\n4号馆H02 虚构摊位丙 ★★★\n6号馆C03 虚构摊位丁\nH05 虚构摊位戊');
+    await says(modal, /识别 5 条，1 条需要处理/, '识别数量不对');
+    await says(modal, /认不出是哪个馆，请写上馆号/, '没有说明怎么修正');
+    await shot(p, 'halls-import');
+    await modal.getByRole('button', { name: /导入 4/ }).click(); await modal.waitFor({ state: 'detached' });
+    await says(sheet, /1号馆[\s\S]*¥80/, '清单没有显示馆名和价格'); await shot(p, 'halls-list');
+    await sheet.getByText('虚构摊位甲').first().click();
+    await sheet.getByRole('button', { name: '编辑' }).first().click();
+    await modal.getByText('预算（人民币）').waitFor(); await shot(p, 'halls-editor');
+    await modal.getByRole('button', { name: '取消' }).click();
+    await tab('地图'); await shot(p, 'halls-pwtc-pins');
+  });
+  await step(s, '跨馆规划路线，楼上的馆也走得到', async () => {
+    await tab('路线'); await p.getByRole('button', { name: /规划 4 个未访问摊位/ }).click();
+    await says(sheet, /虚构摊位丁/, '6 号馆没有排进路线'); await shot(p, 'halls-plan');
+  });
+  await step(s, '保利世贸各层与立体外观', async () => {
+    await tab('地图');
+    for (const n of ['B1', '1F', '2F', '3F']) { await floor(n); await shot(p, `halls-pwtc-${n}`); }
+    await look(p, '3D'); await floor('1F'); await shot(p, 'halls-pwtc-3d');
+    await floor('B1'); await shot(p, 'halls-pwtc-3d-B1');
+    await look(p, '全馆'); await shot(p, 'halls-pwtc-stack');
+    await look(p, '2D');
+  });
+  await step(s, '入场路线：琶洲站到入口，停车说明不提东京', async () => {
+    await pick(p, '入场路线与停车场', '地图选项');
+    await p.locator('.toasts').getByRole('button', { name: '看全部' }).click(); await shot(p, 'halls-pwtc-access');
+    await pick(p, '入场路线与停车场', '地图选项');
+  });
+  } else {
+  await step(s, 'BilibiliWorld 2026：3A24、4.1H A22 各标到对应的馆', async () => {
+    await open('bw2026'); await shot(p, 'halls-necc-map');
+    await find('3A24', '3A24', '3H'); await shot(p, 'halls-necc-card');
+    await p.getByRole('button', { name: '关闭' }).click();
+    await find('4.1H A22', '4A22', '4\\.1H');
+    await p.getByRole('button', { name: '关闭' }).click();
+  });
+  await step(s, '国展中心各层与立体外观', async () => {
+    const names = await p.locator('[aria-label="楼层"] button').allInnerTexts();
+    assert(names.length === 3, `楼层按钮是 ${names.join()}`);
+    for (const [i, n] of names.entries()) { await p.locator('[aria-label="楼层"] button').nth(i).click(); await shot(p, `halls-necc-${n.trim()}`); }
+    await look(p, '3D'); await shot(p, 'halls-necc-3d');
+    await look(p, '全馆'); await shot(p, 'halls-necc-stack');
+    await look(p, '2D');
+    await pick(p, '入场路线与停车场', '地图选项');
+    await p.locator('.toasts').getByRole('button', { name: '看全部' }).click(); await shot(p, 'halls-necc-access');
+  });
+  await step(s, '换展会后清单各归各的，活动资料表格按馆号定位', async () => {
+    await tab('清单'); assert(!(await sheet.innerText()).includes('虚构摊位甲'), '清单串到了别的展会');
+    await sheet.getByRole('radio', { name: '活动资料', exact: true }).click();
+    await sheet.getByRole('button', { name: '选择文件' }).click();
+    const csv = '类型,日期,企业,企业摊号,馆,活动名称,出演者,角色,时段\ncoser,2026-07-11,虚构社,3A24,3H,虚构合影,虚构某甲,虚构角色,13:00-14:00\ncoser,2026-07-11,虚构组,A22,4.1H,虚构合影二,虚构某乙,虚构角色,15:00-16:00\n';
+    await modal.locator('input[type=file]').first().setInputFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await says(modal, /活动 2/, '表格没有认出两项活动');
+    await modal.getByRole('button', { name: '下一步' }).click();
+    await says(modal, /3A24 · 7\/11 13:00–14:00[^]*4A22 · 7\/11 15:00–16:00/, '馆号没有定位'); await shot(p, 'halls-info');
+    await modal.getByRole('button', { name: /^导入 \d+ 项/ }).click(); await modal.waitFor({ state: 'detached' });
+  });
+  }
+  await ctx.close();
+}
+
 const channel = process.env.E2E_CHANNEL ?? 'msedge';
 const browser = await chromium.launch({ channel, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 console.log(`浏览器 ${channel} ${browser.version()}`);
 const t0 = performance.now();
 // 各套流程互不依赖，同时跑
-await Promise.all(Object.entries({ navi, info, pdf, editor, blank: fromBlank }).map(([name, run]) => (only && only !== name ? null : run(browser)))).catch((e) => { failures.push(String(e)); console.error(e); });
+await Promise.all(Object.entries({ navi, touch, info, halls, pdf, editor, blank: fromBlank }).map(([name, run]) => (only && only !== name ? null : run(browser)))).catch((e) => { failures.push(String(e)); console.error(e); });
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n通过 ${passed} 项，失败 ${failures.length} 项，用时 ${((performance.now() - t0) / 1000).toFixed(1)} s`);

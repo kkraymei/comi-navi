@@ -16,7 +16,7 @@ function Home() {
   const refresh = () => void listProjects().then(setRecent, () => undefined);
   useEffect(refresh, []);
   const read = async (f: File | undefined, go2: (x: unknown) => unknown) => { if (!f) return; try { await go2(JSON.parse(await f.text())); } catch (e) { fail(e instanceof SyntaxError ? new Error('文件不是有效的 JSON') : e); } };
-  const chosen = vid || venues[0]?.id || '';
+  const chosen = vid || (venues.find((v) => v.id === 'tokyo-big-sight') ?? venues[0])?.id || '';
   return (
     <main className="home">
       <h1>CMMap 地图编辑器</h1>

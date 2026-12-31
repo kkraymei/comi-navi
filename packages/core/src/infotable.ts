@@ -112,16 +112,19 @@ export function tableToExchange(rows: readonly string[][], c: ScheduleContext, o
       // 地点
       const hall = get('hall'), person = get('person'), role = get('role'), name = get('name'), company = get('company'), brief = get('summary').slice(0, 300), work = get('work').split(/\s*[/／、,;；]\s*/).filter(Boolean).slice(0, 30);
       let locator: Locator, label = code;
-      const bare = /^\d{3,4}$/.test(code), booth = code && (bare || parseBooth(code)) ? c.index.resolve(bare ? `企業${code}` : code) : null;
+      const bare = /^\d{3,4}$/.test(code), inHall = c.event.numbering.halls && code ? [c.index.resolve(code), c.index.resolve(`${hall}${code}`)].find((x) => x.ok) : undefined;
+      const booth = inHall ?? (code && (bare || parseBooth(code)) ? c.index.resolve(bare ? `企業${code}` : code) : null);
       if (booth?.ok) { locator = { kind: booth.value.booth.kind, code: booth.value.code }; label = booth.value.code; }
       else if (code && parseBooth(code)) { const p = parseBooth(code)!; locator = { kind: p.kind, code: looseCode(code, c.event) ?? code }; label = locator.code!; }
       else {
-        const area = code ? findArea(code, c).area : hall ? findArea(hall, c).area : null;
+        const own = code ? findArea(code, c).area : null, area = own ?? (hall ? findArea(hall, c).area : null);
         locator = area?.locator ?? { kind: 'unknown', ...(code ? { raw: code.slice(0, 200) } : {}) };
         label = area?.label ?? code;
+        if (code && !own && area) { if (area.locator.kind === 'zone') locator = { ...locator, raw: code.slice(0, 200) }; say(tr('认不出编号「{0}」，按所在的馆标出', [code.slice(0, 40)])); }
         if (code && !area) say(tr('认不出地点「{0}」，保留原文、不标位置', [code.slice(0, 40)]));
       }
       if (hall && (locator.kind === 'circle' || locator.kind === 'corporate')) locator.hallLabel = hall.slice(0, 200);
+      const local = c.event.currency ?? 'JPY';
       const typeText = get('type'), found = typeText ? KINDS.find(([re]) => re.test(typeText)) : undefined;
       if (typeText && !found && !o.unknownType) { say(tr('不认识的类型「{0}」', [typeText.slice(0, 40)]), true); continue; }
       const timeText = main ? get('time') : '', times = timeText ? parseTimes(timeText) : null, cond = main ? get('condition') : '', priceText = main ? get('price') : '', item = main ? get('item') : '', stock = main ? get('stock') : '';
@@ -157,12 +160,12 @@ export function tableToExchange(rows: readonly string[][], c: ScheduleContext, o
           participants: old ? [...old.participants, ...cast.filter((x) => !old.participants.some((y) => y.name === x.name))] : cast, sessions: [...(old?.sessions ?? []), ...fresh], visitRule: 'any_one', ...(cond ? { requirements: [cond.slice(0, 4000)] } : {}), ...extra,
         });
       } else if (kind === 'material') {
-        const free = /无料|無料|免费|free|^0$/i.test(priceText), amount = free ? 0 : moneyIn(priceText), cur = currencyOf(get('currency')) ?? currencyOf(priceText) ?? 'JPY', spend = /满\s*[¥￥]?\s*([\d,]+)|([\d,]+)\s*(?:円|日元|元)\s*(?:\(税込\))?\s*以上/.exec(normalizeText(cond));
+        const free = /无料|無料|免费|free|^0$/i.test(priceText), amount = free ? 0 : moneyIn(priceText), cur = currencyOf(get('currency')) ?? currencyOf(priceText.replace(/[¥￥]/g, '')) ?? local, spend = /满\s*[¥￥]?\s*([\d,]+)|([\d,]+)\s*(?:円|日元|元)\s*(?:\(税込\))?\s*以上/.exec(normalizeText(cond));
         if (priceText && amount === null) say(tr('没有认出价格「{0}」', [priceText.slice(0, 40)]));
         if (!hasPlace) { say(tr('物料没有写在哪里领取'), true); made--; continue; }
         const title = item || name || who, id = given || `m-${textHash(`${pid}|${title}`)}`, old = mats.get(id), oid = `o-${textHash(`${pid}|${cond}`)}`;
         const offer: InfoOffer = {
-          id: oid, placeId: pid, method: methodOf(cond, amount, free), ...(cond ? { conditions: [cond.slice(0, 4000)] } : {}), ...(amount !== null ? { price: { currency: cur, amount } } : {}), ...(spend ? { minSpend: { currency: 'JPY', amount: Number((spend[1] ?? spend[2])!.replace(/,/g, '')) } } : {}),
+          id: oid, placeId: pid, method: methodOf(cond, amount, free), ...(cond ? { conditions: [cond.slice(0, 4000)] } : {}), ...(amount !== null ? { price: { currency: cur, amount } } : {}), ...(spend ? { minSpend: { currency: local, amount: Number((spend[1] ?? spend[2])!.replace(/,/g, '')) } } : {}),
           availability: /售罄|完売|sold/i.test(stock) ? 'sold_out' : /结束|終了|ended/i.test(stock) ? 'ended' : /有货|販売中|在庫あり|available/i.test(stock) ? 'available' : /公布|告知|announced/i.test(stock) ? 'announced' : 'unknown', confidence, state, sourceIds, ...(times?.times.length ? { sessions: make(() => 0) } : {}),
         };
         if (offer.method === 'free' && offer.price?.amount) delete offer.price;

@@ -36,7 +36,7 @@ export function calibrateByBooths(text: string, index: EventIndex, graph: NavGra
   return {
     ok: true, used, ignored,
     position: {
-      level, at: snap?.point ?? mean, source, accuracy: Math.max(2, Math.min(15, 2 + spread)), time: now,
+      level, at: snap?.point ?? mean, source, accuracy: used[0]!.booth.approx ? 60 : Math.max(2, Math.min(15, 2 + spread)), time: now,
       label: used.map((u) => u.booth.key).join(tr('、')),
     },
   };

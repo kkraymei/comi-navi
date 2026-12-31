@@ -7,24 +7,24 @@ addEnglish({
   '取消': 'Cancel', '关闭': 'Close', '保存': 'Save', '撤销': 'Undo', '重试': 'Try Again', '编辑': 'Edit', '添加': 'Add', '分享': 'Share', '导航': 'Navigate', '查看': 'View', '更新': 'Update', '下载': 'Download', '切换': 'Switch', '发送': 'Send', '文件': 'File', '加入': 'Add',
   '地图': 'Map', '清单': 'List', '路线': 'Route', '更多': 'More', '主导航': 'Main', '定位': 'Locate', '已定位': 'Located', '标记': 'Marker', '图片': 'Photo', '标签': 'Tags', '备注': 'Notes', '链接': 'Links', '日期': 'Day', '状态': 'Status', '优先级': 'Priority', '名称': 'Name', '作者': 'Artist', '预算': 'Budget', '商品': 'Items', '编号': 'Booth', '截止': 'Deadline', '停留': 'Stay', '不限日期': 'Any day', '不限': 'Any',
   '必去': 'Must', '想去': 'Want', '顺路': 'If nearby', '备选': 'Maybe', '未访问': 'To visit', '已到访': 'Visited', '已购入': 'Bought', '已售罄': 'Sold out', '已跳过': 'Skipped', '未购': 'To buy', '已购': 'Bought', '售罄': 'Sold Out', '到访': 'Visited', '跳过': 'Skip',
-  '车站': 'Station', '入口': 'Entrance', '出口': 'Exit', '救护室': 'First aid', '咨询・窗口': 'Information', '集合点': 'Meeting point', '快递发送': 'Shipping', '贩售': 'Shop', '扶梯': 'Escalator', '楼梯': 'Stairs', '电梯': 'Elevator', '厕所': 'Toilet', '男厕': 'Men’s toilet', '女厕': 'Women’s toilet', '便利店': 'Convenience store', 'ATM': 'ATM', '巴士站': 'Bus stop', '餐饮': 'Food & drink', '寄存柜': 'Lockers',
+  '车站': 'Station', '入口': 'Entrance', '出口': 'Exit', '救护室': 'First aid', '咨询・窗口': 'Information', '集合点': 'Meeting point', '快递发送': 'Shipping', '贩售': 'Shop', '扶梯': 'Escalator', '楼梯': 'Stairs', '电梯': 'Elevator', '厕所': 'Toilet', '男厕': 'Men’s toilet', '女厕': 'Women’s toilet', '便利店': 'Convenience store', 'ATM': 'ATM', '巴士站': 'Bus stop', '餐饮': 'Food & drink', '寄存': 'Luggage storage',
   '东京 Big Sight（东京国际展示场）': 'Tokyo Big Sight', '正门': 'Main entrance',
 
   // ── 交通与入场口 ──
   '入场路线与停车场': 'Routes to the entrances and parking', '已显示附近车站到入口的步行路线': 'Showing walking routes from nearby stations', '看全部': 'Show All', '停车场': 'Parking', '{0} 个车位': '{0} spaces', '走不到': 'No route', '去这里': 'Go Here',
   '从这里步行到会场入口': 'Walk to the venue entrance', '从车站到会场入口': 'Station to Entrance', '官方推荐': 'Recommended', '从当前位置出发': 'From my position', '从 {0} 出发': 'From {0}', '在地图上显示入场路线与停车场': 'Show routes and parking on the map',
   '点一个车站，开始步行导航。时间按「更多」里的步行速度估算，不含排队。': 'Tap a station to start walking directions. Times use the walking speed set in More and don’t include queuing.', '巴士站与码头': 'Bus stops and pier', '附近公共停车场': 'Public parking nearby',
-  '东京 Big Sight 自有的停车场没有列出：官网 2026 年 12 月 31 日显示均为包场或停用。开放时间与收费以运营方公告为准。': 'Tokyo Big Sight’s own lots aren’t listed: its website showed all of them reserved or closed on December 31, 2026. Check with the operator for hours and prices.',
+  '开放时间与收费以运营方公告为准。': 'Check with each operator for hours and fees.',
   '停车场 {0} 无效': 'Parking lot {0} is invalid', '入场口引用的地点「{0}」不存在': 'Entrance refers to a missing place “{0}”',
 
   // ── 主界面与地图 ──
   '这台设备的浏览器没有启用 WebGL，无法显示地图。清单与路线文字指引仍可使用。': 'WebGL is turned off in this browser, so the map can’t be shown. Your list and written directions still work.',
-  '场馆地图': 'Venue map', '平面': 'Flat', '立体': '3D', '全馆': 'All', '全馆立体外观': '3D view of the whole venue', '楼层': 'Floor', '有清单摊位': 'Has booths on your list', '显示方式': 'View', '切换朝向：官方配置图 / 正北': 'Switch between official map and north up', '我在哪里': 'Where am I', '找不到路线': 'No route found', '调整面板高度': 'Resize panel',
+  '场馆地图': 'Venue map', '全馆立体外观': '3D view of the whole venue', '楼层': 'Floor', '有清单摊位': 'Has booths on your list', '显示方式': 'View', '我在哪里': 'Where am I', '找不到路线': 'No route found', '调整面板高度': 'Resize panel',
   '缩小到适合屏幕': 'Zoom out to fit', '放大到原始大小': 'Zoom in to full size', '摊位图片': 'Booth photo', '图片不在这台设备上。': 'This photo isn’t on this device.', '查看图片：{0}': 'View photo: {0}', 'CMMap 漫展地图': 'CMMap', '正在载入地图…': 'Loading map…', '无法启动': 'Couldn’t start', '有新版本可用': 'A new version is available',
   '显示版权信息': 'Show map credits', '不使用': 'Not in use', 'Cosplay 区': 'Cosplay area', '企业摊位': 'Corporate booths', '点选要标记的位置': 'Tap the place to mark',
 
   // ── 搜索与假名表 ──
-  '我的清单': 'My list', '场馆区域 · {0}': 'Area · {0}', '编号、社团、设施': 'Booth or circle', '搜索摊位、清单或设施': 'Search booths, your list or facilities', '展会日期': 'Event day', '搜索结果': 'Search results', '在地图上查看': 'Show on Map',
+  '我的清单': 'My list', '场馆区域 · {0}': 'Area · {0}', '编号或社团': 'Booth or circle', '搜索摊位、清单或设施': 'Search booths, your list or facilities', '展会日期': 'Event day', '搜索结果': 'Search results', '在地图上查看': 'Show on Map',
   '没有找到。编号可以写成「東ア14a」「ア14」「企业1111」，也可以用罗马字「shi45b」。': 'No results. Booth codes can be written as 東ア14a, ア14 or 企業1111. You can also type the sound in Latin letters, like shi45b or east shi 45b.',
   '用假名表选择': 'Use the Kana Picker', '用假名表选择编号': 'Pick a booth from the kana table',
   '企业': 'Corporate', '东馆': 'East 東', '西馆': 'West 西', '南馆': 'South 南', '选择摊位编号': 'Pick a Booth', '地区': 'Area', '此处没有摊位': 'No booth here', '当天不设摊': 'closed on this day', '先选块，字母下方是罗马字读音': 'Pick the block letter first', '输入数字': 'Enter the number', '假名块': 'Kana blocks', '字母块': 'Letter blocks', '重新选块': 'Change block', '数字键盘': 'Number pad', '退格': 'Delete last digit', 'a / b 半桌': 'Half table', '整桌': 'Whole',
@@ -38,7 +38,7 @@ addEnglish({
 
   // ── 清单 ──
   '自定义标记': 'Custom marker', '标签（同时满足）': 'Tags (match all)', '最低': 'Min', '最低预算': 'Minimum budget', '最高': 'Max', '最高预算': 'Maximum budget', '有截止时间': 'Has deadline', '有图片': 'Has photo', '清除筛选': 'Clear Filters', '筛选清单': 'Filter list', '名称、编号、标签': 'Name, code or tag', '筛选': 'Filter',
-  '已处理 {0} / {1}': '{0} of {1} done', '已花 {0} / 预算 {1}': '{0} spent of {1}', '排序': 'Sort', '按优先级': 'By priority', '按编号': 'By booth', '按截止时间': 'By deadline', '最近修改': 'Recently changed', '多选': 'Select', '全不选': 'Deselect All', '全选': 'Select All', '批量设置优先级': 'Set priority', '优先级…': 'Priority…', '批量设置日期': 'Set day', '日期…': 'Day…', '批量设置状态': 'Set status', '状态…': 'Status…', '删除 {0}': 'Delete {0}',
+  '已处理 {0} / {1}': '{0} of {1} done', '已花 {0} / 预算 {1}': '{0} spent of {1}', '排序': 'Sort', '按优先级': 'By priority', '按编号': 'By booth', '按截止时间': 'By deadline', '最近修改': 'Recently changed', '全不选': 'Deselect All', '全选': 'Select All', '批量设置优先级': 'Set priority', '批量设置日期': 'Set day', '批量设置状态': 'Set status',
   '还没有摊位': 'No Booths Yet', '粘贴一串编号就能批量导入，比如：': 'Paste a list of booth codes to import them all at once, for example:', '東ア-14a 新刊套装 ¥1500 ★★★\n西め03b\n企業 1111 立牌 2200': '東ア-14a New book set ¥1500 ★★★\n西め03b\n企業 1111 Acrylic stand 2200', '在地图上标记位置': 'Mark a Place on the Map', '没有符合条件的摊位。': 'No booths match these filters.', '选择 {0}': 'Select {0}', '自定义 · {0}': 'Custom · {0}', '编号无效': 'Invalid code', '{0} 前': 'by {0}', '{0}/{1} 件': '{0}/{1} items', '{0} 图': '{0} {0|photo|photos}', '改回未访问': 'Set back to “To visit”', '标为已购入': 'Mark as bought',
 
   // ── 导入、导出 ──
@@ -92,6 +92,12 @@ addEnglish({
   '软件许可': 'Software license',
   'CMMap 自己编写的代码与内容以 MIT 许可发布；地图数据、第三方组件与第三方名称不在其内，各依自己的许可。': 'Code and content written for CMMap are released under the MIT license. Map data, third-party components and third-party names are not covered and keep their own terms.',
   '示例展会，内容均为虚构': 'Sample event, entirely fictional',
+  '没有公开的摊位图，编号只标到馆': 'No public booth map. Codes show the hall only', '导入清单或资料': 'Import list or info', '没有摊位地图，只标到馆': 'Hall only, no booth map', '没有逐个摊位的地图，编号只标到馆。': 'This event has no booth-level map. Codes are shown at hall level.',
+  '{0}、{1}': '{0} or {1}', '要写上馆号，例如 {0}': 'Include the hall number, e.g. {0}', '认不出是哪个馆，请写上馆号': 'Can’t tell which hall. Include the hall number', '认不出是哪个馆': 'Hall unknown', '预算（人民币）': 'Budget (CNY)', '预算（{0}）': 'Budget ({0})',
+  '{0}A01 徽章套装 ¥80 ★★★\n{1}B12': '{0}A01 Badge set ¥80 ★★★\n{1}B12', '每行一个，编号写上馆号：\n{0}A01 某摊位 ¥80 ★★★ #徽章': 'One per line, with the hall number:\n{0}A01 Some booth ¥80 ★★★ #badge',
+  '这场展会没有公开的摊位图。编号写上馆号就能标到馆，例如 {0}。': 'This event has no public booth map. Codes that include the hall number are shown at that hall, e.g. {0}.',
+  '没有找到。编号要写上馆号，例如 {0}。': 'No results. Include the hall number, e.g. {0}.', '没有找到。': 'No results.', '这场展会只能定位到馆，例如 {0}': 'This event can only be located to a hall, e.g. {0}',
+  '认不出编号「{0}」，按所在的馆标出': 'Couldn’t read the code “{0}”; shown at its hall',
   '{0}：还没有地图': '{0}: no map yet', '还没有地图': 'No map yet',
   '导入官方 PDF': 'Import official PDF',
   '已切换到「{0}」': 'Switched to “{0}”',
@@ -194,4 +200,7 @@ addEnglish({
   '约略时间': 'approximate time',
   // 按企业归类
   '摊位': 'Booth', '没有写明是哪几场': 'sessions not specified', '选择 {0} 的安排': 'Choose {0}’s sessions', '舞台活动': 'Stage', '打卡/任务/领取': 'Check-in, Tasks & Pickup', '打卡/任务': 'Check-in / task', 'Coser 出场': 'Cosplayers', '其它活动': 'Other Events', '物料与特典': 'Goods & Bonuses', 'Coser {0} 位': '{0} {0|cosplayer|cosplayers}', '名字、角色、作品、企业': 'Name, character, series or company', '未注明作品': 'Series not given', '未注明企业': 'Company not given', '企业、活动、物料、作品': 'Company, event, goods or series', '社团与其它地点': 'Circles & Other Places', '简介': 'Summary', '角色：{0}': 'Character: {0}', '物料：{0}': 'Goods: {0}',
+
+  // ── 菜单、多选与数据包 ──
+  '完成': 'Done', '删除': 'Delete', '地图选项': 'Map Options', '平面（2D）': 'Flat (2D)', '立体（3D）': '3D', '显示内容': 'Show', '正北朝上': 'North up', '转回配置图的朝向': 'Face the venue map direction', '选择多个': 'Select Several', '已选 {0} 个': '{0} selected', '选择摊位': 'Select Booths', '对选中的摊位': 'For selected booths', '清除': 'Clear', '符合条件 {0} 个': '{0} {0|booth matches|booths match}', '地图数据包': 'Map Packs', '{0} 个': '{0}', '支持 CMMap 导出的场馆、展会与布局规则文件（JSON）。': 'Accepts venue, event and layout files (JSON) exported by CMMap.', '移除「{0}」？': 'Remove “{0}”?', '清单不受影响。之后要用这份地图，需要重新导入、下载或生成。': 'Your list is not affected. To use this map again you will need to import, download or build it again.', '移除': 'Remove', '已清除不通标记': 'Blocked marks cleared', '已清除路线': 'Route cleared', '复制名称': 'Copy Name',
 });

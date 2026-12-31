@@ -158,12 +158,12 @@ export async function addPdf(file: File, replace?: string): Promise<void> {
 }
 
 export function blankProject(venue: VenuePackage, o: { id: string; name: string; dates: string[] }): MapProject {
-  const wd = '日月火水木金土';
+  const wd = '日月火水木金土', timezone = venue.timezone ?? 'Asia/Tokyo', cn = timezone === 'Asia/Shanghai';
   return {
     format: 'cmmap.project', schema: 1,
     event: {
-      id: o.id, version: new Date().toLocaleDateString('sv').replaceAll('-', '.'), name: { ja: o.name }, venue: { id: venue.id, minVersion: venue.version }, timezone: 'Asia/Tokyo',
-      days: o.dates.map((date, i) => ({ id: i + 1, date, label: `${i + 1}日目`, weekday: wd[new Date(`${date}T00:00:00Z`).getUTCDay()]!, hours: { circle: ['10:30', '16:00'], corporate: ['10:30', '17:00'] } })),
+      id: o.id, version: new Date().toLocaleDateString('sv').replaceAll('-', '.'), name: { ja: o.name }, venue: { id: venue.id, minVersion: venue.version }, timezone, ...(cn ? { currency: 'CNY' } : {}),
+      days: o.dates.map((date, i) => ({ id: i + 1, date, label: cn ? `第 ${i + 1} 天` : `${i + 1}日目`, weekday: wd[new Date(`${date}T00:00:00Z`).getUTCDay()]!, hours: { circle: ['10:30', '16:00'], corporate: ['10:30', '17:00'] } })),
       numbering: { pad: 2, splits: ['a', 'b'], corporate: { prefix: '企業', digits: [3, 4] } }, usage: [], closedPortals: [], conditions: [], notes: [],
     },
     sources: [], frames: [],

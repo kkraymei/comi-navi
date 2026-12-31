@@ -6,9 +6,9 @@ import { Root } from './App.tsx';
 import { findShareCode, openShareCode } from './dialogs/ImportDialog.tsx';
 import { pruneImages } from './db.ts';
 import { restoreSession } from './plan.ts';
+import { closeTop } from './gesture.ts';
 import { initNative, isNative } from './native.ts';
 import { boot, get, set } from './store.ts';
-import { closeTopModal } from './ui.tsx';
 import { autoCheck, setServiceWorker } from './update.ts';
 
 createRoot(document.getElementById('root')!).render(<Root />);
@@ -36,7 +36,7 @@ addEventListener('hashchange', takeShare);
 /** 安卓返回键：依次关闭最上层的东西，最后才退到后台 */
 function back(): boolean {
   const s = get();
-  if (closeTopModal()) return true;
+  if (closeTop()) return true;
   if (s.picking) set({ picking: null });
   else if (s.selection) set({ selection: null });
   else if (s.tab !== 'map') set({ tab: 'map' });

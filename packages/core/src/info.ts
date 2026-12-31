@@ -145,6 +145,8 @@ export type PlaceProblem = 'pending' | 'unknown-code' | 'ambiguous' | 'hall' | '
 export interface PlaceFix {
   /** 能放到地图上，且没有未确认的疑问 */
   ok: boolean; level?: LevelId; at?: Vec2; access?: Vec2; code?: string; space?: string; label: string; cosplay: boolean;
+  /** 没有摊位地图、只知道在哪个馆时的编号；位置是馆的中央 */
+  rough?: string;
   problem?: PlaceProblem; message?: string;
   /** 与地图有出入，需要用户看过后确认才采用 */
   ask?: boolean;
@@ -176,6 +178,8 @@ export function fixPlace(p: InfoPlace, c: PlaceContext, dataset: string): PlaceF
   const fail = (problem: PlaceProblem, message: string, more: Partial<PlaceFix> = {}): PlaceFix => ({ ok: false, label, cosplay: false, problem, message, ...more });
   const spaceName = (id: string) => tn(c.venue.spaces.find((x) => x.id === id)?.name ?? id);
   if (l.kind === 'circle' || l.kind === 'corporate') {
+    const rough = c.pending ? c.index.resolve(l.code!) : null;
+    if (rough?.ok && rough.value.booth.approx) { const { booth, code } = rough.value; return { ok: true, label: code, rough: code, level: booth.level, at: booth.center, access: booth.access, space: booth.space, cosplay: cosplaySpaces(c.event).includes(booth.space) }; }
     if (c.pending) return fail('pending', tr('这场展会还没有地图，生成后会自动定位'));
     const code = cleanCode(l.code!), r = c.index.resolve(l.kind === 'corporate' && /^\d+$/.test(code) ? `企業${code}` : code);
     if (!r.ok) return r.issue.type === 'ambiguous' ? fail('ambiguous', tr('多个地区都有这个块：{0}', [r.issue.suggestions.join(' ')])) : fail('unknown-code', tr('本届地图中没有这个编号'));

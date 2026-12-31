@@ -8,7 +8,7 @@ import { decode, ENCODINGS, guessEncoding, type Encoding } from '../encoding.ts'
 import { checkInfo, commitInfo } from '../info.ts';
 import { saveFile } from '../native.ts';
 import { isPending } from '../packs.ts';
-import { set, toast, useApp, type State } from '../store.ts';
+import { hallOnly, set, toast, useApp, type State } from '../store.ts';
 import { Field, Group, Modal, Segmented, Switch } from '../ui.tsx';
 
 export function EncodingSelect({ value, onChange }: { value: Encoding; onChange: (e: Encoding) => void }) {
@@ -55,7 +55,7 @@ export function InfoImportDialog({ raw, title }: { raw: unknown; title: string }
       <div className="form">
         <div><h3>{title}</h3><p className="hint">{tr('来源 {0}，第 {1} 版，{2} 生成', [file.datasetId, file.revision, file.generatedAt.slice(0, 10)])}</p></div>
         <p>{[tr('新增 {0}', [n((x) => x.c.status === 'new')]), tr('更新 {0}', [n((x) => x.c.status === 'update')]), tr('未变 {0}', [n((x) => x.c.status === 'same')]), n((x) => x.c.status === 'older' || x.c.status === 'conflict') ? tr('停下 {0}', [n((x) => x.c.status === 'older' || x.c.status === 'conflict')]) : null, rejected.length ? tr('有问题 {0}', [rejected.length]) : null, n((x) => x.lost) ? tr('待定位 {0}', [n((x) => x.lost)]) : null].filter(Boolean).join(tr('，'))}</p>
-        {isPending(s.event!) ? <p className="warn">{tr('这场展会还没有地图。资料可以先导入，生成地图后会自动定位。')}</p> : null}
+        {isPending(s.event!) && !hallOnly(s.event!) ? <p className="warn">{tr('这场展会还没有地图。资料可以先导入，生成地图后会自动定位。')}</p> : null}
         {rejected.length || minor.length ? (
           <details className="problems"><summary>{[rejected.length ? tr('{0} 条有问题，不会导入', [rejected.length]) : null, minor.length ? tr('{0} 条提醒', [minor.length]) : null].filter(Boolean).join(tr('，'))}</summary>
             <ul>{rejected.slice(0, 100).map((x, i) => <li key={i}><b>{x.type ? tr(TYPE[x.type]) : ''} {x.id}</b> {x.issues.filter((y) => y.level === 'error').map((y) => y.message).join(tr('，'))}</li>)}{minor.slice(0, 50).map((x, i) => <li key={`w${i}`}>{x.id ? <b>{x.id}</b> : null} {x.message}</li>)}</ul>

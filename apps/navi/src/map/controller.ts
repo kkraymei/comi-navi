@@ -53,6 +53,9 @@ export class MapController {
     // 显存回收后引擎会还原自己的图层，自定义图层与图标要重新加
     this.map.on('webglcontextrestored', () => { this.ready = false; const again = () => { if (this.map.getLayer(ABOVE_SCENE)) this.onLoad(); else this.map.once('styledata', again); }; again(); });
     this.map.on('error', (ev) => console.warn('地图', ev.error));
+    const turned = () => { const t = this.turn(); for (const f of turnListeners) f(t); };
+    this.map.on('rotate', turned);
+    turned();
     this.off = subscribe(() => this.sync());
   }
 
@@ -75,7 +78,7 @@ export class MapController {
 
   private images(): void {
     const put = (id: string, d: ImageData) => { if (this.map.hasImage(id)) this.map.removeImage(id); this.map.addImage(id, d, { pixelRatio: PIXEL_RATIO }); };
-    for (const k of Object.keys(POI_STYLE) as (keyof typeof POI_STYLE)[]) put(`poi-${k}`, poiImage(k));
+    for (const k of Object.keys(POI_STYLE) as (keyof typeof POI_STYLE)[]) put(`poi-${k}`, poiImage(k, get().event!.timezone === 'Asia/Tokyo'));
     for (const p of [1, 2, 3, 4] as const) put(`pin-${p}`, pinImage(PRIORITY_COLOR[p], false));
     put('pin-done', pinImage(DONE_COLOR, true));
     put('pin-here', pinImage((this.dark ? DARK : LIGHT).route, false, true));
@@ -169,10 +172,12 @@ export class MapController {
 
   private drawSelection(s: State): void {
     const g = makeGeo(s), sel = s.selection, out: Data['features'] = [];
-    if (sel?.type === 'booth') { const r = s.index!.get(sel.code); if (r) out.push(g.poly(s.index!.splitPolygon(r.booth, r.split), { level: r.booth.level }), g.point(r.at, { level: r.booth.level, pin: true })); }
+    /** 只知道在哪个馆：标出整个馆 */
+    const hall = (id: string) => { const a = s.venue!.spaces.find((x) => x.id === id); if (a) out.push(g.poly(a.polygon, { level: a.level })); };
+    if (sel?.type === 'booth') { const r = s.index!.get(sel.code); if (r?.booth.approx) { hall(r.booth.space); out.push(g.point(r.at, { level: r.booth.level, pin: true })); } else if (r) out.push(g.poly(s.index!.splitPolygon(r.booth, r.split), { level: r.booth.level }), g.point(r.at, { level: r.booth.level, pin: true })); }
     if (sel?.type === 'entry') {
       const e = s.entries.find((x) => x.id === sel.id), r = e?.code ? s.index!.get(e.code) : null;
-      if (r) out.push(g.poly(s.index!.splitPolygon(r.booth, r.split), { level: r.booth.level })); else if (e?.spot) out.push(g.point(e.spot.at, { level: e.spot.level }));
+      if (r?.booth.approx) hall(r.booth.space); else if (r) out.push(g.poly(s.index!.splitPolygon(r.booth, r.split), { level: r.booth.level })); else if (e?.spot) out.push(g.point(e.spot.at, { level: e.spot.level }));
     }
     if (sel?.type === 'info') { const x = infoSpots(s).find((y) => y.key === sel.key), a = x && [...s.venue!.spaces, ...s.event!.zones].find((y) => y.id === x.space); if (a) out.push(g.poly(a.polygon, { level: a.level })); if (x) out.push(g.point(x.at, { level: x.level })); }
     if (sel?.type === 'spot') out.push(g.point(sel.at, { level: sel.level, pin: true }));
@@ -267,24 +272,29 @@ export class MapController {
     const s = get(), near = origins(s).filter((o) => o.paths.some((p) => p && p.seconds < 20 * 60)).flatMap((o) => o.paths.flatMap((p) => p?.segments.map((x) => x.from) ?? []));
     this.fit([...near, ...gates(s).map((g) => g.at)], 17);
   }
-  toggleNorth(): void {
-    const v = get().venue!;
-    const official = Math.abs(((this.map.getBearing() - v.view.bearing + 540) % 360) - 180) < 2;
-    this.map.easeTo({ bearing: official ? 0 : v.view.bearing, duration: 500 });
+  /** 当前朝向：north 是正北在屏幕上的角度，off 是偏离配置图朝向的角度 */
+  turn(): Turn {
+    const b = this.map.getBearing();
+    return { north: -b, off: Math.abs((((b - get().venue!.view.bearing) % 360) + 540) % 360 - 180) };
   }
+  /** 转到正北朝上，或配置图的朝向 */
+  face(north: boolean): void { this.map.easeTo({ bearing: north ? 0 : get().venue!.view.bearing, duration: 500 }); }
   focusSelection(sel: Selection): void {
     const s = get();
     if (sel.type === 'spot') return this.flyTo(sel.level, sel.at);
-    if (sel.type === 'booth') { const r = s.index!.get(sel.code); if (r) this.flyTo(r.booth.level, r.at); return; }
+    if (sel.type === 'booth') { const r = s.index!.get(sel.code); if (r) this.flyTo(r.booth.level, r.at, r.booth.approx ? 17.4 : undefined); return; }
     if (sel.type === 'poi') { const p = allPois(s).find((x) => x.id === sel.id); if (p) this.flyTo(p.level, p.at, 17.6); return; }
     if (sel.type === 'info') { const x = infoSpots(s).find((y) => y.key === sel.key); if (x) this.flyTo(x.level, x.at, 17.4); return; }
     const e = s.entries.find((x) => x.id === sel.id), p = e && placeOf(s, e);
-    if (p) this.flyTo(p.level, p.at);
+    if (p) this.flyTo(p.level, p.at, e.code && s.index!.get(e.code)?.booth.approx ? 17.4 : undefined);
   }
 }
 const dist2 = (a: Vec2, b: Vec2) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
 
 /** 供面板调用的当前地图实例 */
 let current: MapController | null = null;
+export interface Turn { north: number; off: number }
+/** 地图转动时通知指南针；不经过 store，免得每一帧重画整个界面 */
+export const turnListeners = new Set<(t: Turn) => void>();
 export const setMap = (m: MapController | null): void => { current = m; if (import.meta.env.DEV) Object.assign(globalThis, { __map: m }); };
 export const mapRef = (): MapController | null => current;

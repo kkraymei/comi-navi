@@ -46,6 +46,8 @@ export interface PackListing {
   venue?: string;
   /** 相对目录文件的路径 */
   file: string;
+  /** 英文名；旧目录没有 */
+  nameEn?: string;
   size: number;
   sha256: string;
 }

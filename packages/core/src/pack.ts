@@ -3,7 +3,7 @@ import { isFormat } from './format.ts';
 import { add, bbox, dirVec, dist, rectCorners } from './geo.ts';
 import { tr } from './i18n.ts';
 import { parseRomajiBooth, romaji } from './kana.ts';
-import type { EventBlock, EventPackage, LevelId, Vec2, VenuePackage } from './types.ts';
+import type { EventBlock, EventPackage, HallCode, LevelId, Vec2, VenuePackage } from './types.ts';
 import { DESK_BLOCKED } from './types.ts';
 
 /** 运行期的桌位/企业摊位统一视图 */
@@ -27,6 +27,8 @@ export interface Booth {
   along: number;
   access: Vec2;
   blocked: boolean;
+  /** 没有摊位地图，只由编号知道在哪个馆；位置是馆的中央 */
+  approx?: true;
 }
 
 export interface ResolvedBooth {
@@ -44,6 +46,9 @@ export type ResolveIssue =
   | { type: 'ambiguous'; suggestions: string[] };
 
 export type ResolveResult = { ok: true; value: ResolvedBooth; warnings: string[] } | { ok: false; issue: ResolveIssue };
+
+/** X 不用：「3x10」多半是数量 */
+const HALL_CODE = /(?<![\w./¥])(\d{1,2})(?:\.[12])?(?:\s*(?:号馆|號館|号館|馆|館|[Hh](?=[\s-]*[A-Za-z]))[\s-]*)?-?([A-WYZa-wyz])-?(\d{2,3})(?![\w.])/g;
 
 export class EventIndex {
   readonly pack: EventPackage;
@@ -134,8 +139,31 @@ export class EventIndex {
     return { booth: b, split, code: b.key + split, at: this.splitCenter(b, split) };
   }
 
+  /** 「3A24」「3H-A24」「3号馆 A24」→ 所在的馆。只在展会包写明馆号规则时有效 */
+  private hallMatches(s: string): { raw: string; value: ResolvedBooth }[] {
+    const halls = this.pack.numbering.halls;
+    if (!halls?.length || this.booths.length) return [];
+    return [...s.matchAll(HALL_CODE)].flatMap((m) => {
+      const h = halls.find((x) => x.hall === m[1]);
+      return h ? [{ raw: m[0], value: this.hallBooth(h, m[2]!.toUpperCase(), m[3]!) }] : [];
+    });
+  }
+  private readonly hallCache = new Map<string, Booth>();
+  private hallBooth(h: HallCode, row: string, no: string): ResolvedBooth {
+    const key = `${h.label}${row}${no}`, at = h.at;
+    let booth = this.hallCache.get(key);
+    if (!booth) this.hallCache.set(key, booth = { key, kind: 'corporate', area: h.label, block: null, blockIndex: -1, no: Number(no), level: h.level, space: h.space, center: at, polygon: rectCorners(at, 3, 3), face: 0, seq: 0, along: 3, access: h.access, blocked: false, approx: true });
+    return { booth, split: '', code: key, at };
+  }
+  private hallCode(input: string): ResolvedBooth | null {
+    const s = normalizeText(input).trim(), [m] = this.hallMatches(s);
+    return m && m.raw.length === s.length ? m.value : null;
+  }
+
   /** 规范编号直接取值（用于已入库的条目） */
   get(code: string): ResolvedBooth | null {
+    const hall = this.hallCode(code);
+    if (hall) return hall;
     const { desk, split } = splitCode(code);
     const b = this.byKey.get(desk);
     return b ? this.toResolved(b, split) : null;
@@ -182,6 +210,8 @@ export class EventIndex {
   }
 
   resolve(input: string, day: number | null = null): ResolveResult {
+    const hall = this.hallCode(input);
+    if (hall) return { ok: true, value: hall, warnings: [] };
     const p = parseBooth(input);
     if (!p) return { ok: false, issue: { type: 'unparsed' } };
     return this.resolveParsed(p, day);
@@ -250,7 +280,8 @@ export class EventIndex {
 
   /** 在一段自由文本里找出本届存在的摊位（用于批量导入与 OCR 校准） */
   scan(text: string, day: number | null = null): { raw: string; result: ResolveResult }[] {
-    const s = normalizeText(text);
+    const s = normalizeText(text), halls = this.hallMatches(s);
+    if (halls.length) return halls.map(({ raw, value }) => ({ raw, result: { ok: true, value, warnings: [] } }));
     return findBooths(s).map((m) => ({ raw: s.slice(m.index, m.index + m.length), result: this.resolveParsed(m, day) }));
   }
 }

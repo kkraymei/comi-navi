@@ -94,15 +94,19 @@ export function accessData(s: State): { access: Data; accessPois: Data } {
   const lots = (s.venue!.parking ?? []).map((p) => point(p.at, { id: p.id, icon: 'poi-parking', text: tn(p.name), sub: '', minzoom: 12, rank: 2 }));
   return { access: fc(lines), accessPois: fc([...list.map((g) => point(g.at, { id: g.id, icon: 'poi-entrance', text: tn(g.label), sub: '', minzoom: 12, rank: 0 })), ...stops, ...lots]) };
 }
+const fan = (p: Vec2, n: number): Vec2 => (n ? [p[0] + Math.cos(n * 2.4) * 9 * Math.sqrt(n), p[1] + Math.sin(n * 2.4) * 9 * Math.sqrt(n)] : p);
 /** 当天要显示的用户标记 */
 export function shownEntries(s: State) {
   const order = new Map(s.plan?.result.stops.map((x, i) => [x.id, i + 1]));
+  const halls = new Map<string, number>();
   return s.entries.flatMap((entry) => {
     if (entry.day != null && entry.day !== s.day) return [];
     const place = placeOf(s, entry);
     if (!place) return [];
     const r = entry.code ? s.index!.get(entry.code) : null, done = entry.status !== 'todo';
-    return [{ entry, place, done, label: done ? '' : String(order.get(entry.id) ?? ''), polygon: r && s.index!.splitPolygon(r.booth, r.split) }];
+    // 只知道在哪个馆的几条排在馆中央，免得图钉叠成一个
+    if (r?.booth.approx) { const n = halls.get(place.space!) ?? 0; halls.set(place.space!, n + 1); place.at = fan(place.at, n); }
+    return [{ entry, place, done, label: done ? '' : String(order.get(entry.id) ?? ''), polygon: r && !r.booth.approx && s.index!.splitPolygon(r.booth, r.split) }];
   });
 }
 

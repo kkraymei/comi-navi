@@ -12,12 +12,13 @@
 - App 图标、地图符号、界面文字
 - `docs/` 等目录中的文档，以及用示例展会制作的截图（截图里的底图含 OpenStreetMap 数据，见第 2 节）
 - `packs/recipes/` 中的布局规则，即本项目自己确定的解析参数与说明文字
+- `packs/events/firefly40/`、`packs/events/bw2026/` 中整理的日期、入场口与馆号规则，不含摊位位置
 
 `packs/events/demo/` 的示例展会（含 `demo.pdf`）由 `tools/build-demo.ts` 虚构生成，以 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 提供，不对应任何真实展会。
 
 ## 2. OpenStreetMap 数据：ODbL 1.0
 
-`packs/venues/tokyo-big-sight/` 的场馆与周边地图由 OpenStreetMap 数据加工而成，**整个场馆包按 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供**：
+`packs/venues/` 下各场馆（东京 Big Sight、广州保利世贸博览馆、国家会展中心（上海））与周边的地图由 OpenStreetMap 数据加工而成，**各场馆包整体按 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供**：
 
 - 使用时须署名 **© OpenStreetMap contributors**，并指向 <https://www.openstreetmap.org/copyright>。App 地图左下角常驻显示这一署名。
 - 公开使用修改后的场馆包时，须同样以 ODbL 提供修改后的数据。
@@ -29,6 +30,10 @@
 | --- | --- | --- |
 | [臨海副都心パーキングマップ](https://www.tokyo-teleport.co.jp/parking/) | 停车场的名称、位置、车位数 | 原地图与图片 |
 | 主办方公布的会场案内图、Information Map | 馆口与入口的约略位置、单向通行方向、入场时间，逐条写成文字或坐标 | 图面、插画、Logo |
+| [保利世贸博览馆](https://baike.baidu.com/item/保利世贸博览馆)、[锦汉展场馆页](https://www.jinhanfair.com/cn/about/venue/floorplans) | 楼层、馆号、尺寸，单双号馆的南北位置，出入口与 B1 层，咨询台、医务室、行李寄存等服务点 | 图面与图片 |
+| [国家会展中心（上海）官网](https://www.neccsh.com/cecsh/exhibition/venue.jspx) | 馆号、标高、净高、面积，设施所在的方位与数量 | 平面图与图片 |
+| 国家会展中心 2021 年展馆使用手册，上海市商务委员会、澎湃新闻、上观新闻的公开报道 | 停车场编号与车位数、步行通道、咨询处的位置 | 原文、图面与图片 |
+| [第 40 届广州萤火虫](https://show.bilibili.com/platform/detail.html?id=1007711)、[BilibiliWorld 2026](https://show.bilibili.com/platform/detail.html?id=1001653) 票务页，[上观新闻](https://www.shobserver.cn/sgh/detail?id=4018387) | 日期、开放时间、入场规定、用馆 | 海报、平面图、参展商名单 |
 
 ## 4. 不收录的内容
 

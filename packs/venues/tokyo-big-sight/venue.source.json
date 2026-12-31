@@ -2,7 +2,7 @@
   "format": "cmmap.venue-source",
   "schema": 1,
   "id": "tokyo-big-sight",
-  "version": "2026.12.31.6",
+  "version": "2026.12.31.7",
   "name": {"ja":"東京ビッグサイト","zh":"东京 Big Sight（东京国际展示场）","en":"Tokyo Big Sight"},
   "georef": {"origin":[139.7945,35.63],"bearing":146.4543},
   "levels": [
@@ -293,6 +293,7 @@
     {"name":"青海北臨時駐車場","at":[1475,-490],"capacity":366,"note":"举办活动时可能关闭，开放日以运营方公告为准。"},
     {"name":"お台場海浜公園中央駐車場","at":[1545,-915],"capacity":101,"note":"举办活动时可能关闭，开放日以运营方公告为准。"}
   ],
+  "parkingNote": "东京 Big Sight 自有的停车场没有列出：官网 2026 年 12 月 31 日显示均为包场或停用。开放时间与收费以运营方公告为准。",
   "osm": {
     "file": "osm.json",
     "buildingExclude": [154080985,154080986,154080987,154080988,154080989,154080993,154080995,154080996,154081001,154081002,543048841,577366022,740163677,543046084,174407851,1313489385],
@@ -399,6 +400,7 @@
       "りんかい線 東京テレポート駅": "临海线 东京电讯港站"
     },
     "en": {
+      "东京 Big Sight 自有的停车场没有列出：官网 2026 年 12 月 31 日显示均为包场或停用。开放时间与收费以运营方公告为准。": "Tokyo Big Sight’s own lots aren’t listed: its website showed all of them reserved or closed on December 31, 2026. Check with the operator for hours and prices.",
       "市場前駅前": "Shijo-mae Station",
       "豊洲市場前": "Toyosu Market",
       "国立研究開発法人 産業技術総合研究所": "AIST (National Institute of Advanced Industrial Science and Technology)",

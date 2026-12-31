@@ -8,6 +8,7 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { setLang, tr } from '@cmmap/core';
 import '../apps/navi/src/en.ts';
+import { pick } from './menu.ts';
 import { ROOT } from './paths.ts';
 import { serve } from './serve.ts';
 
@@ -40,7 +41,7 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
         if (!name) out.push(`无名称 ${e.outerHTML.slice(0, 90)}`);
         const r = e.getBoundingClientRect();
         if ((Math.round(r.height) < 24 || Math.round(r.width) < 24) && !e.closest('label') && !(e.tagName === 'A' && getComputedStyle(e).display === 'inline')) out.push(`太小 ${Math.round(r.width)}×${Math.round(r.height)} ${name.slice(0, 20)} <${e.tagName}>`);
-        if (r.right > innerWidth + 1 && !e.closest('.batch')) out.push(`超出右侧 ${name.slice(0, 20)} ${Math.round(r.right)}`);
+        if (r.right > innerWidth + 1) out.push(`超出右侧 ${name.slice(0, 20)} ${Math.round(r.right)}`);
       }
       const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), seen = new Set<string>();
       while (w.nextNode()) { const t = w.currentNode.textContent!.trim(), e = w.currentNode.parentElement!; if (!t || !vis(e) || e.closest('.maplibregl-map, option, :disabled, .done, .off')) continue; const cs = getComputedStyle(e), a = lum(parse(cs.color)), c = lum(bgOf(e)), k = (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05), big = parseFloat(cs.fontSize) >= 18.6 && Number(cs.fontWeight) >= 700; if (k < (big ? 3 : 4.5)) { const s = `对比度 ${k.toFixed(2)} ${t.slice(0, 16)} .${e.className}`; if (!seen.has(s)) { seen.add(s); out.push(s); } } }
@@ -50,7 +51,7 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
     if (lang === 'en') r.push(...await p.evaluate(() => {
       const root = document.querySelector('dialog[open]') ?? document.body, cjk = /[\u3040-\u30ff\u4e00-\u9fff]/, out = new Set<string>();
       // 编号与假名读音保持日文；设施名下方附注现场标识上的日文原名
-      const check = (t: string | null | undefined, e: Element) => { const rest = (t ?? '').replace(/(?:[東西南]|企業)\s?[ぁ-んァ-ヶA-Za-z]?(?=[-\d\s＿_]|$)|[ぁ-んァ-ヶ][-\s]?\d+|[ぁ-んァ-ヶ] = /g, ''); if (cjk.test(rest) && !e.closest('[lang=ja], .maplibregl-map, .picker .segmented, .kana, .title p, pre, textarea') && !/中文|语言|コミ/.test(rest)) out.add(`漏译 ${rest.trim().slice(0, 40)}`); };
+      const check = (t: string | null | undefined, e: Element) => { const rest = (t ?? '').replace(/(?:[東西南]|企業)\s?[ぁ-んァ-ヶA-Za-z]?(?=[-\d\s＿_]|$)|[ぁ-んァ-ヶ][-\s]?\d+|[ぁ-んァ-ヶ] = |\d号馆[A-Z]\d+/g, ''); if (cjk.test(rest) && !e.closest('[lang=ja], .maplibregl-map, .picker .segmented, .kana, .title p, pre, textarea') && !/中文|语言|コミ/.test(rest)) out.add(`漏译 ${rest.trim().slice(0, 40)}`); };
       const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       while (w.nextNode()) { const e = w.currentNode.parentElement!; if (!e.closest('script, style, [lang]:not(html)')) check(w.currentNode.textContent, e); }
       for (const e of root.querySelectorAll('[aria-label], [title], [placeholder]')) for (const a of ['aria-label', 'title', 'placeholder']) if (!(a === 'placeholder' && e.tagName === 'TEXTAREA')) check(e.getAttribute(a), e);
@@ -62,7 +63,7 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
   };
   const tab = (n: string) => p.locator('.tabs button', { hasText: L(n) }).click(), modal = p.getByRole('dialog');
   await scan('1map');
-  await p.getByRole('button', { name: L('入场路线与停车场') }).click(); await scan('1overlay'); await p.locator('.toast button').click();
+  await p.getByRole('button', { name: L('地图选项') }).click(); await scan('1options'); await p.locator('.menu button', { hasText: L('入场路线与停车场') }).click(); await scan('1overlay'); await p.locator('.toast button').click();
   await tab('路线'); await p.getByRole('button', { name: L('从车站到会场入口') }).click(); await scan('1access'); await p.locator('.modal-body').evaluate((e) => e.scrollTo(0, 9999)); await scan('1access2');
   await modal.getByRole('button', { name: L('关闭'), exact: true }).click(); await tab('地图');
   await p.locator('#search').fill('青海北'); await p.locator('.hits button').first().click(); await scan('1parking');
@@ -70,15 +71,15 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
   await p.locator('.gates button').nth(1).click(); await scan('1gate'); await p.getByRole('button', { name: L('结束导航') }).click(); await tab('地图'); await p.locator('#search').fill('');
   await p.locator('.search .kana-btn').click(); await scan('1kana'); await p.locator('.kana button').first().click(); await scan('1keypad'); await modal.getByRole('button', { name: L('关闭') }).click();
   await tab('清单'); await scan('2empty');
-  await p.locator('.panel-head').getByRole('button', { name: L('批量导入') }).click();
+  await p.getByRole('button', { name: L('更多操作') }).click(); await scan('2menu'); await p.locator('.menu button', { hasText: L('批量导入') }).click();
   await p.locator('#import-text').fill(lang === 'en' ? '東シ45b Aozora ¥1500 ★★★ #new #set\n東ト20 Night Books ★★ by 10:40\n西ぬ03a A circle with a very very long name to test wrapping ¥800\n企業1111 Stand ★\n東め03a wrong' : '東シ45b 青空工房 ¥1500 ★★★ #新刊 #套装\n東ト20 夜行书店 ★★ 10:40前\n西ぬ03a 名字非常非常长的一个社团名称用来测试换行 ¥800\n企業1111 立牌 ★\n東め03a 错');
   await scan('3import'); await modal.getByRole('button', { name: L('导入 {0}', [4]), exact: true }).click();
-  await p.getByRole('button', { name: L('筛选'), exact: true }).click(); await scan('4filter'); await p.locator('.toolbar .btn').click();
-  await p.getByRole('button', { name: L('多选') }).click(); await p.getByRole('button', { name: L('全选') }).click(); await scan('5batch'); await p.locator('.summary').getByRole('button', { name: L('取消') }).click();
+  await p.getByRole('button', { name: L('筛选'), exact: true }).click(); await scan('4filter'); await modal.getByRole('button', { name: L('完成') }).click();
+  await scan('5list'); await pick(p, '选择多个', '更多操作', L); await p.getByRole('button', { name: L('全选'), exact: true }).click(); await scan('5batch'); await p.locator('.batch button').first().click(); await scan('5batch-menu'); await p.keyboard.press('Escape'); await p.locator('.panel-head').getByRole('button', { name: L('完成') }).click();
   await p.locator('.sheet').getByText(lang === 'en' ? 'Aozora' : '青空工房').click(); await scan('6card'); await p.getByRole('button', { name: L('编辑') }).click(); await scan('7edit'); await modal.getByRole('button', { name: L('取消') }).click(); await p.locator('.sheet').getByRole('button', { name: L('关闭') }).click();
   await p.locator('.locate-btn').click(); await scan('8locate'); await modal.getByRole('button', { name: L('关闭') }).click();
   await tab('路线'); await scan('9config'); await p.locator('.sheet .btn.primary').first().click(); await p.locator('.stops').waitFor(); await scan('10plan');
-  await p.getByRole('button', { name: L('开始导航') }).click(); await scan('11nav'); await tab('地图'); await scan('12banner'); await tab('更多'); await scan('13more');
+  await p.getByRole('button', { name: L('开始导航') }).click(); await scan('11nav'); await tab('地图'); await scan('12banner'); await tab('更多'); await scan('13more'); await p.locator('.more').getByRole('button', { name: L('地图数据包') }).click(); await scan('13packs'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
   await p.getByRole('button', { name: L('从官方 PDF 生成地图') }).click(); await modal.locator('.pdfs li').first().waitFor(); await scan('14build'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
   await p.getByRole('button', { name: L('声明、隐私、数据来源与许可') }).click(); await scan('15about'); await p.locator('.modal-body').evaluate((e) => { for (const d of e.querySelectorAll('details[lang]')) (d as HTMLDetailsElement).open = true; }); await scan('15about-all'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
   // 活动资料与 Coser：英文一遍把示例里的中文名换掉，只查界面文字
@@ -98,6 +99,18 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
   await view('Coser'); await scan('17coser'); await row(0).locator('.info-main').click(); await scan('17coser-open');
   await row(1).getByRole('button').last().click(); await p.waitForTimeout(200);
   await view('活动资料'); await sheet.getByRole('button', { name: L('导入'), exact: true }).click(); await p.locator('#import-text').fill('date,booth,type,performer,time\n2027-05-01,1112,photo,Test A,15:00-15:30\n2027-05-01,1113,???,Test B,'); await p.waitForTimeout(500); await scan('18table');
+  // 没有摊位地图、只标到馆的展会
+  for (const [id, code] of [['firefly40', '4号馆H02'], ['bw2026', '3A24']] as const) {
+    if (await modal.count()) await modal.getByRole('button', { name: L('关闭'), exact: true }).first().click();
+    await tab('更多'); await p.locator('.more select').first().selectOption(id); await scan(`18${id}-more`); await tab('地图'); await p.waitForTimeout(400); await scan(`18${id}-map`);
+    await p.locator('#search').fill('H02'); await scan(`18${id}-none`); await p.locator('#search').fill(code); await p.locator('.hits button').first().click(); await scan(`18${id}-card`); await p.locator('#search').fill('');
+    await tab('路线'); await p.getByRole('button', { name: L('从车站到会场入口') }).click(); await scan(`18${id}-access`); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
+    await tab('地图'); await p.locator('.locate-btn').click(); await p.locator('#locate-text').fill(code); await scan(`18${id}-locate`); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
+    await tab('清单'); await p.locator('.sheet').getByRole('radio', { name: L('我的清单'), exact: true }).click(); await scan(`18${id}-list`);
+    await pick(p, '批量导入', '更多操作', L); await p.locator('#import-text').fill(`${code} ${lang === 'en' ? 'Aozora' : '虚构摊位'} ¥80\nH05 X`); await scan(`18${id}-import`);
+    await modal.getByRole('button', { name: L('导入 {0}', [1]), exact: true }).click(); await modal.waitFor({ state: 'detached' });
+    await p.locator('.sheet').getByText(lang === 'en' ? 'Aozora' : '虚构摊位').first().click(); await p.getByRole('button', { name: L('编辑') }).first().click(); await scan(`18${id}-edit`); await modal.getByRole('button', { name: L('取消'), exact: true }).click();
+  }
 }));
 // 全面屏：刘海、状态栏、手势条占据的区域里不能有按钮
 for (const [name, width, height, i] of [['竖屏', 393, 852, { top: 48, bottom: 24, left: 0, right: 0 }], ['横屏·左', 852, 393, { top: 24, bottom: 16, left: 48, right: 0 }], ['横屏·右', 852, 393, { top: 24, bottom: 16, left: 0, right: 48 }], ['折叠屏', 640, 1114, { top: 24, bottom: 16, left: 0, right: 0 }]] as const) {
@@ -116,7 +129,7 @@ for (const [name, width, height, i] of [['竖屏', 393, 852, { top: 48, bottom: 
   };
   await look('地图');
   await p.getByRole('navigation').getByRole('button', { name: '清单' }).click(); await p.waitForTimeout(300); await look('清单');
-  await p.getByRole('button', { name: '批量导入' }).first().click(); await p.waitForTimeout(300); await look('导入');
+  await pick(p, '批量导入'); await p.waitForTimeout(300); await look('导入');
   await ctx.close();
 }
 await b.close(); srv.close();

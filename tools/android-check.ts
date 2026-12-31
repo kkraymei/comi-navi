@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { _android, type AndroidDevice, type Page } from 'playwright-core';
 import { createEntry, encodeShare, GeoFrame, type VenuePackage } from '../packages/core/src/index.ts';
+import { checked, look, pick } from './menu.ts';
 import { ROOT } from './paths.ts';
 
 const args = process.argv.slice(2), si = args.indexOf('--shots'), shots = si < 0 ? null : args.splice(si, 2)[1]!;
@@ -54,13 +55,13 @@ await step('首次启动并显示地图', async () => {
   return `启动 ${t} ms`;
 });
 await step('批量导入', async () => {
-  await tab('清单'); await p.getByRole('button', { name: '批量导入' }).first().click();
+  await tab('清单'); await pick(p, '批量导入');
   await p.getByLabel('要导入的文字').fill('東シ45b 示例A ¥1500 ★★★\n東ト20 示例B ★★\n西ぬ03a 示例C\n企業1111 示例D');
   await p.getByRole('button', { name: '导入 4' }).click();
   await p.getByText('東シ-45b').first().waitFor();
 });
 await step('返回键：弹窗 → 地图 → 退到后台，再回来状态不变', async () => {
-  await p.getByRole('button', { name: '导出与分享' }).click(); await modal('导出与分享').waitFor();
+  await pick(p, '导出与分享'); await modal('导出与分享').waitFor();
   await key('BACK'); await modal('导出与分享').waitFor({ state: 'detached' }); assert(await mine(), '返回键直接退出了');
   await key('BACK'); await until(async () => (await p.locator('.tabs [aria-current]').innerText()).includes('地图'), '没有回到地图');
   await key('BACK'); await until(async () => !(await mine()), '没有退到后台');
@@ -76,16 +77,16 @@ await step('地图手势：来回拖动不误触，长按放点', async () => {
   await card.waitFor(); await key('KEYCODE_BACK'); await card.waitFor({ state: 'detached' });
 });
 await step('入场路线叠加层与车站到入口的导航', async () => {
-  const toggle = p.getByRole('button', { name: '入场路线与停车场' });
-  await toggle.click(); await until(async () => (await toggle.getAttribute('aria-pressed')) === 'true', '叠加层没有打开');
+  const toggle = () => pick(p, '入场路线与停车场', '地图选项');
+  await toggle(); assert(await checked(p, '入场路线与停车场'), '叠加层没有打开');
   await p.getByRole('button', { name: '看全部', exact: true }).click(); await sleep(1500); await shot('access-map');
   await tab('路线'); await p.getByRole('button', { name: '从车站到会场入口' }).click(); await sleep(400); await shot('access');
   await modal('从车站到会场入口').getByRole('button', { name: /国际展示场站/ }).first().click();
   await p.locator('.nav-view').getByRole('heading', { name: '西南入口' }).waitFor(); await sleep(1200); await shot('access-nav');
-  await p.getByRole('button', { name: '结束导航' }).click(); await tab('地图'); await toggle.click();
+  await p.getByRole('button', { name: '结束导航' }).click(); await tab('地图'); await toggle();
 });
 await step('复制分享链接', async () => {
-  await tab('清单'); await p.getByRole('button', { name: '导出与分享' }).click();
+  await tab('清单'); await pick(p, '导出与分享');
   await p.getByRole('button', { name: '复制链接' }).click();
   await p.getByText('链接已复制').waitFor();
 });
@@ -102,7 +103,7 @@ const code = `cmmap://list#s=${encodeShare({ format: 'cmmap.list', schema: 1, ev
 await step('保存备份到手机存储', async () => {
   // 默认目录因设备而异：下载目录，或模拟器与电脑的共享文件夹
   const find = `find /sdcard/Download /mnt/shared -name 'cmmap-*.zip' 2>/dev/null`, before = (await sh(find)).split('\n');
-  await p.getByRole('button', { name: '导出与分享' }).click(); await modal('导出与分享').getByRole('button', { name: '保存清单文件' }).click();
+  await pick(p, '导出与分享'); await modal('导出与分享').getByRole('button', { name: '保存清单文件' }).click();
   await until(async () => /documentsui/i.test(await front()), '没有打开系统的保存对话框'); await sleep(900); await shot('save');
   await sh('uiautomator dump /sdcard/ui.xml');
   const b = /resource-id="android:id\/button1"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(await sh('cat /sdcard/ui.xml; rm /sdcard/ui.xml'));
@@ -129,13 +130,23 @@ await step('分享链接：冷启动打开', async () => {
 await step('由 PDF 在本机生成地图（旧 WebView 也能用）', async () => {
   const dir = path.join(ROOT, 'packs/events/demo'), project = JSON.parse(fs.readFileSync(path.join(dir, 'demo.project.json'), 'utf8')) as { event: Record<string, unknown> };
   Object.assign(project.event, { id: 'mine', name: { ja: '自作サンプル', zh: '自制展会' }, sample: false });
-  await tab('更多'); await p.locator('.more input[type=file]').first().setInputFiles({ name: 'mine.project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
+  await tab('更多'); await p.locator('.more').getByRole('button', { name: /^地图数据包/ }).click(); await modal('地图数据包').locator('input[type=file]').setInputFiles({ name: 'mine.project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
   const m = modal('从官方 PDF 生成地图'); await m.locator('.pdfs li').waitFor();
   await m.locator('input[type=file][accept*=pdf]').setInputFiles({ name: 'demo.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(dir, 'demo.pdf')) });
   await m.getByText('已选择，版本一致').waitFor(); await m.getByRole('button', { name: '生成地图', exact: true }).click();
   await m.waitFor({ state: 'detached', timeout: 60_000 }); await tab('更多');
   assert((await p.getByLabel('当前展会').inputValue()) === 'mine', '没有切换到生成的展会');
   await p.getByLabel('当前展会').selectOption('demo'); await tab('地图');
+});
+await step('广州、上海场馆：编号标到馆，切回示例展会', async () => {
+  for (const [id, code, hall] of [['firefly40', '4号馆H02', /4号馆 · 2F/], ['bw2026', '3A24', /3H · 0m/]] as const) {
+    await tab('更多'); await p.getByLabel('当前展会').selectOption(id); await tab('地图'); await p.locator('.locate-btn').waitFor();
+    await p.locator('#search').fill(code); await p.locator('.hits button').first().click();
+    await p.locator('.sheet.card').getByText(hall).waitFor(); await sleep(900); await shot(`halls-${id}`);
+    await look(p, '全馆'); await sleep(900); await shot(`halls-${id}-stack`); await look(p, '2D');
+    await p.locator('#search').fill('');
+  }
+  await tab('更多'); await p.getByLabel('当前展会').selectOption('demo'); await tab('地图');
 });
 await step('规划、导航；进程被结束后恢复到原来的导航', async () => {
   await tab('路线'); await p.getByRole('button', { name: /^规划 \d/ }).click();
@@ -217,6 +228,17 @@ await step('按活动时段规划，搜索能找到 Coser', async () => {
   await p.locator('.stops').getByText(/12:00–14:30/).waitFor(); await shot('info-plan');
   await tab('地图'); await p.getByLabel('搜索摊位、清单或设施').fill('星野'); await p.locator('.hits button').first().click();
   await row('星野ミオ').waitFor(); await sleep(900); await shot('info-map'); await key('BACK');
+});
+await step('手指拖动面板、卡片和弹窗', async () => {
+  // 页面坐标换成屏幕像素：WebView 占满全屏
+  const [w] = (await sh('wm size')).match(/(\d+)x(\d+)/)!.slice(1).map(Number) as [number, number], k = w / (await p.evaluate(() => innerWidth));
+  const drag = async (sel: string, dy: number, ms: number) => { const b = (await p.locator(sel).boundingBox())!, x = Math.round((b.x + 60) * k), y = Math.round((b.y + b.height / 2) * k); await sh(`input swipe ${x} ${y} ${x} ${Math.round(y + dy * k)} ${ms}`); await sleep(600); };
+  const snap = () => p.locator('.sheet').getAttribute('data-snap');
+  await tab('更多'); await sleep(500); assert((await snap()) === 'full', '面板没有展开'); await shot('panel-full');
+  await drag('.panel-head', 260, 500); assert((await snap()) === 'half', '标题栏拖不动面板');
+  await drag('.panel-head', 330, 200); assert(!(await p.locator('.sheet').count()), '面板没有收起');
+  await p.locator('.locate-btn').click(); await sleep(600); await drag('.modal > header', 350, 150); assert(!(await p.locator('dialog[open]').count()), '弹窗没有拉走');
+  await p.getByRole('button', { name: '地图选项' }).click(); await sleep(400); await shot('options'); await key('BACK'); await p.locator('.menu').waitFor({ state: 'detached' }); assert(await mine(), '返回键直接退出了');
 });
 await step('横屏：按钮互不遮挡', async () => {
   await sh('settings put system user_rotation 1'); await sleep(1500); await shot('landscape');

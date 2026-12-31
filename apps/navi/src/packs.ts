@@ -5,7 +5,7 @@ import { listPacks, putPack } from './db.ts';
 /** recipe = 布局规则：没有摊位数据，用户导入官方 PDF 后在本机生成同名的展会地图 */
 export type PackType = 'venue' | 'event' | 'recipe';
 export type PackData = VenuePackage | EventPackage | MapProject;
-export interface PackInfo { type: PackType; id: string; version: string; name: string; venue?: string; origin: 'builtin' | 'imported' | 'repo' | 'pdf'; load: () => Promise<PackData> }
+export interface PackInfo { type: PackType; id: string; version: string; name: string; nameEn?: string; venue?: string; origin: 'builtin' | 'imported' | 'repo' | 'pdf'; load: () => Promise<PackData> }
 
 const url = (f: string) => new URL(`packs/${f}`, document.baseURI).href;
 
@@ -16,11 +16,11 @@ export async function availablePacks(builtinOnly = false): Promise<PackInfo[]> {
   try {
     const res = await fetch(url('index.json'));
     const { packs } = (await res.json()) as { packs: PackListing[] };
-    for (const { type, id, version, name, venue, file } of packs) put({ type, id, version, name, ...(venue ? { venue } : {}), origin: 'builtin', load: async () => (await fetch(url(file))).json() });
+    for (const { type, id, version, name, nameEn, venue, file } of packs) put({ type, id, version, name, ...(nameEn ? { nameEn } : {}), ...(venue ? { venue } : {}), origin: 'builtin', load: async () => (await fetch(url(file))).json() });
   } catch (e) { console.warn('读取内置数据包列表失败', e); }
   if (!builtinOnly) for (const r of await listPacks()) {
     const d = r.type === 'recipe' ? (r.data as MapProject).event : (r.data as VenuePackage | EventPackage);
-    put({ type: r.type, id: r.id, version: r.version, name: d.name.zh ?? d.name.ja, ...('venue' in d ? { venue: d.venue.id } : {}), origin: r.from === 'repo' || r.from === 'pdf' ? r.from : 'imported', load: async () => r.data });
+    put({ type: r.type, id: r.id, version: r.version, name: d.name.zh ?? d.name.ja, ...(d.name.en ? { nameEn: d.name.en } : {}), ...('venue' in d ? { venue: d.venue.id } : {}), origin: r.from === 'repo' || r.from === 'pdf' ? r.from : 'imported', load: async () => r.data });
   }
   return [...out.values()];
 }

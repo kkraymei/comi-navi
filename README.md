@@ -2,7 +2,7 @@
 
 **CMMap – Convention Map & Route Planner**
 
-离线可用的漫展地图与巡回路线规划，中文与英文界面。首个场馆是东京 Big Sight。真实展会的摊位地图由你导入主办方公布的配置图 PDF，在自己的设备上自动生成。
+离线可用的漫展地图与巡回路线规划，中文与英文界面。收录东京 Big Sight、广州保利世贸博览馆和国家会展中心（上海）。真实展会的摊位地图由你导入主办方公布的配置图 PDF，在自己的设备上自动生成。
 
 [下载 Android 安装包](https://github.com/kkraymei/comi-navi/releases/latest) · [用户手册](docs/用户手册.md) · [地图编辑器手册](docs/地图编辑器手册.md) · [添加新的展会](docs/更新到新一届.md)
 
@@ -16,7 +16,7 @@
 
 截图中的展会、摊位与社团均为虚构。
 
-**English:** CMMap is an offline convention map and route planner. It starts with Tokyo Big Sight, has a full English interface, and includes a kana picker so you can find a booth without a Japanese keyboard. For a real event, import the organizer’s published layout PDF and the map is built on your own device. [Download the Android APK](https://github.com/kkraymei/comi-navi/releases/latest).
+**English:** CMMap is an offline convention map and route planner. It covers Tokyo Big Sight, Poly World Trade Center Expo (Guangzhou) and NECC (Shanghai), has a full English interface, and includes a kana picker so you can find a booth without a Japanese keyboard. For a real event, import the organizer’s published layout PDF and the map is built on your own device. [Download the Android APK](https://github.com/kkraymei/comi-navi/releases/latest).
 
 > **非官方软件**，与任何展会主办方、场馆、社团或企业均无关。地图可能有误，请以现场标识与工作人员的指示为准。
 > Unofficial app, not affiliated with any event organizer or venue. / 非公式アプリです。イベント主催者・会場とは関係ありません。
@@ -28,6 +28,7 @@
 
 - **由 PDF 生成地图**：选择官方配置图 PDF，几秒内读出编号、桌位与通道。PDF 不上传，也不保存。
 - **找摊位**：输入「東ア14a」「ア14」「企業1111」等写法都能定位，也可以直接点地图。没有日语输入法时，用假名表点选，或输入罗马字 `shi45b`。
+- **没有公开平面图的展会**：第 40 届广州萤火虫（2027 年 1 月）与 BilibiliWorld 2026 的编号标到所在的馆，例如「4号馆H02」「3A24」，馆与馆之间照样导航。
 - **看懂场馆**：完整的立体模型；选中一层时，上面的楼层变成半透明。
 - **管理清单**：粘贴一串编号即可批量导入；每个摊位可记商品、价格、图片、链接、优先级、截止时间和访问状态。
 - **活动资料与 Coser 在场时间**：导入舞台、摄影会、无料等资料文件；粘贴公开的行程文字，看谁现在在场。
@@ -83,7 +84,7 @@ apps/editor       地图编辑器
 apps/android      Android 外壳
 packs/venues      场馆包：建筑、周边底图、馆间通道，长期不变
 packs/recipes     布局规则：怎样读某届展会的官方 PDF，不含图面与摊位坐标
-packs/events      展会包：只收录虚构的示例展会
+packs/events      展会包：虚构的示例展会，以及只有日期、入场口和用馆的展会
 tools             数据生成、校验、测试与打包脚本
 ```
 

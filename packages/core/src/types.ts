@@ -156,6 +156,10 @@ export interface VenuePackage {
   /** 场馆外形，用于 3D 显示 */
   model?: ModelPart[];
   parking?: ParkingLot[];
+  /** 停车场清单的说明：场馆自有停车场的情况等 */
+  parkingNote?: string;
+  /** 当地时区，新建展会工程时的默认值；省略为 Asia/Tokyo */
+  timezone?: string;
   /** 包内文字的译文：语言 → 原文 → 译文 */
   i18n?: Partial<Record<'zh' | 'en', Record<string, string>>>;
 }
@@ -228,6 +232,19 @@ export interface EventEntrance {
   note?: string;
 }
 
+/** 中国的展位编号「3A24」「4号馆H02」：数字是馆号。没有摊位地图时据此标到所在的馆 */
+export interface HallCode {
+  /** 编号里的馆号，如 "3" */
+  hall: string;
+  /** 规范写法里馆号的样子，如 "3"（3A24）或 "4号馆"（4号馆H02） */
+  label: string;
+  space: string;
+  level: LevelId;
+  /** 馆的中央，以及走到那里的通道上的点 */
+  at: Vec2;
+  access: Vec2;
+}
+
 export interface EventPackage {
   format: Format<'event'>;
   schema: 1;
@@ -244,7 +261,10 @@ export interface EventPackage {
     splits: string[];
     /** 企业摊位编号的规范前缀与数字位数范围 */
     corporate?: { prefix: string; digits: [number, number] };
+    halls?: HallCode[];
   };
+  /** 当地货币（ISO 4217），省略为 JPY */
+  currency?: string;
   /** 本届使用的馆，及其当届用途 */
   usage: { space: string; use: 'circle' | 'corporate' | 'cosplay' | 'closed'; note?: string }[];
   spaces: string[];

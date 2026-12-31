@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
-  applyInfo, COSER_SET, canonical, castOf, emptyInfo, exchangeHash, exportInfo, fixPlace, coserCast, isAppearance, isLive, knownIds, looseCode, newId, previewInfo, refKey, sessionPlan, tr, undoInfo, validateExchange, confirmKey, phaseOf,
+  applyInfo, COSER_SET, canonical, castOf, emptyInfo, exchangeHash, exportInfo, fixPlace, coserCast, isAppearance, isLive, knownIds, looseCode, newId, previewInfo, refKey, sessionPlan, tn, tr, undoInfo, validateExchange, confirmKey, phaseOf,
   type Entry, type ExchangeFile, type ExchangeResult, type InfoActivity, type InfoBatch, type InfoChange, type InfoDataset, type InfoMaterial, type InfoOffer, type InfoPlace, type InfoRef, type InfoSession, type InfoStore, type Phase, type PlaceFix, type SessionPlan,
 } from '@cmmap/core';
 import * as db from './db.ts';
 import { isPending } from './packs.ts';
-import { deleteEntries, get, newEntry, saveEntries, set, toast, type Selection, type State } from './store.ts';
+import { currencyOf, deleteEntries, get, newEntry, saveEntries, set, toast, type Selection, type State } from './store.ts';
 import { eventNow } from './time.ts';
 
 /** 界面里的一项资料：一个地点、一个活动（分处多地时每处一项）或一种领取方式 */
@@ -65,22 +65,22 @@ export const infoSpots = once((s): InfoSpot[] => {
   for (const x of dayItems(s)) {
     const f = x.fix;
     if (!f?.ok || !f.at || !f.level) continue;
-    const key = f.code ?? `${f.level}|${f.at.map((v) => v.toFixed(1)).join()}`, o = m.get(key);
-    if (o) o.items.push(x); else m.set(key, { key, level: f.level, at: f.at, access: f.access!, label: f.label, code: f.code ?? null, ...(f.space ? { space: f.space } : {}), items: [x], noRoute: f.problem === 'no-route' });
+    const key = f.rough ? `hall|${f.space}` : f.code ?? `${f.level}|${f.at.map((v) => v.toFixed(1)).join()}`, o = m.get(key);
+    if (o) o.items.push(x); else m.set(key, { key, level: f.level, at: f.at, access: f.access!, label: f.rough ? tn(s.venue!.spaces.find((y) => y.id === f.space)!.name) : f.label, code: f.code ?? null, ...(f.space ? { space: f.space } : {}), items: [x], noRoute: f.problem === 'no-route' });
   }
   return [...m.values()];
 }, (s) => [dayItems(s)]);
 /** 选中的地点有哪些资料 */
 export function infoAt(s: State, sel: Selection | null): InfoItem[] {
   if (!sel) return [];
-  const spots = infoSpots(s), booth = (code: string) => { const r = s.index?.get(code); return !r ? [] : spots.filter((x) => x.code && s.index!.get(x.code)?.booth === r.booth && (x.code === r.code || !r.split || x.code === r.booth.key || x.code.endsWith('ab'))).flatMap((x) => x.items); };
+  const spots = infoSpots(s), booth = (code: string) => { const r = s.index?.get(code); return !r ? [] : r.booth.approx ? dayItems(s).filter((x) => x.fix?.rough === r.code) : spots.filter((x) => x.code && s.index!.get(x.code)?.booth === r.booth && (x.code === r.code || !r.split || x.code === r.booth.key || x.code.endsWith('ab'))).flatMap((x) => x.items); };
   if (sel.type === 'info') return spots.find((x) => x.key === sel.key)?.items ?? [];
   if (sel.type === 'booth') return booth(sel.code);
   if (sel.type === 'entry') { const e = s.entries.find((x) => x.id === sel.id), r = e?.ref; return e?.code ? booth(e.code) : r ? dayItems(s).filter((x) => x.dataset === r.dataset && x.type === r.type && x.id === r.id && (!r.offer || x.offer?.id === r.offer)) : []; }
   if (sel.type === 'poi') return spots.filter((x) => x.items.some((i) => i.place?.locator.kind === 'poi' && i.place.locator.poiId === sel.id)).flatMap((x) => x.items);
   return [];
 }
-export const spotSelection = (x: InfoItem): Selection | null => (!x.fix?.at || !x.fix.ok ? null : x.fix.code ? { type: 'booth', code: x.fix.code } : { type: 'info', key: `${x.fix.level}|${x.fix.at.map((v) => v.toFixed(1)).join()}` });
+export const spotSelection = (x: InfoItem): Selection | null => (!x.fix?.at || !x.fix.ok ? null : x.fix.code ? { type: 'booth', code: x.fix.code } : x.fix.rough ? { type: 'info', key: `hall|${x.fix.space}` } : { type: 'info', key: `${x.fix.level}|${x.fix.at.map((v) => v.toFixed(1)).join()}` });
 
 // ─────────────── 清单条目 ↔ 资料 ───────────────
 
@@ -106,13 +106,13 @@ export const inList = (s: State, x: InfoItem, only?: readonly string[] | null): 
 
 function draftOf(s: State, x: InfoItem, sessions: string[]): Entry {
   const f = x.fix, a = x.type === 'activity' ? (x.data as InfoActivity) : null, d = s.info.datasets.get(x.dataset)!, o = x.offer;
-  const code = f?.code ?? (f?.problem === 'pending' && x.place?.locator.code ? looseCode(x.place.locator.code, s.event!) : null);
+  const code = f?.code ?? f?.rough ?? (f?.problem === 'pending' && x.place?.locator.code ? looseCode(x.place.locator.code, s.event!) : null);
   const links = [...new Set([...x.data.sourceIds, ...(o?.sourceIds ?? [])].flatMap((id) => d.source.get(id)?.data.url ?? []))].map((url) => ({ url }));
   const cast = a ? a.participants.map((p) => p.name).join('、') : '', where = !code && !f?.at ? x.place?.locator.raw ?? x.place?.locator.code ?? '' : '';
   return newEntry({
-    code: f?.ok || f?.problem === 'pending' ? code : null, spot: f?.ok && !f.code && f.at ? { level: f.level!, at: f.at } : null, name: x.name, author: cast || (x.type === 'place' ? (x.data as InfoPlace).organizer ?? '' : ''), links,
+    code: f?.ok || f?.problem === 'pending' ? code : null, spot: f?.ok && !code && f.at ? { level: f.level!, at: f.at } : null, name: x.name, author: cast || (x.type === 'place' ? (x.data as InfoPlace).organizer ?? '' : ''), links,
     note: [...(a?.requirements ?? []), ...(o?.conditions ?? []), x.data.note, where].filter(Boolean).join('\n'),
-    ...(o ? { items: [{ id: newId(), name: x.name, qty: 1, status: 'todo' as const, ...(o.price?.currency === 'JPY' ? { price: o.price.amount } : {}) }] } : {}),
+    ...(o ? { items: [{ id: newId(), name: x.name, qty: 1, status: 'todo' as const, ...(o.price && o.price.currency === currencyOf(s.event!) ? { price: o.price.amount } : {}) }] } : {}),
     ref: { dataset: x.dataset, type: x.type, id: x.id, ...(sessions.length ? { sessions } : {}), ...(o ? { offer: o.id } : {}) },
   });
 }

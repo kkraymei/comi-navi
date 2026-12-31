@@ -4,19 +4,43 @@
  "packs": [
   {
    "type": "event",
+   "id": "bw2026",
+   "version": "2027.1.1",
+   "name": "BilibiliWorld 2026（上海，2026 年 7 月）",
+   "nameEn": "BilibiliWorld 2026 (Shanghai, July 2026)",
+   "venue": "necc-shanghai",
+   "file": "events/bw2026/bw2026.event.json",
+   "size": 7534,
+   "sha256": "157fc3102700b30bc62ee93bb874faa40acaa1561daf826add0f82e93e66d516"
+  },
+  {
+   "type": "event",
    "id": "demo",
    "version": "2026.12.31",
    "name": "示例展会（虚构）",
+   "nameEn": "Sample Event (fictional)",
    "venue": "tokyo-big-sight",
    "file": "events/demo/demo.event.json",
    "size": 200151,
    "sha256": "7081b2e79e4f210a6ae6cafe1a9b018e295a5ea713d45ccb869c0c6645206c7d"
   },
   {
+   "type": "event",
+   "id": "firefly40",
+   "version": "2027.1.1",
+   "name": "第 40 届广州萤火虫动漫游戏嘉年华（2027 年 1 月）",
+   "nameEn": "40th Guangzhou Firefly ACG Festival (Jan 2027)",
+   "venue": "poly-pwtc",
+   "file": "events/firefly40/firefly40.event.json",
+   "size": 5408,
+   "sha256": "8c65dddd866cbad4f4c96b3414999203b39fae46bb531fc7e969414577ea2140"
+  },
+  {
    "type": "recipe",
    "id": "c109",
    "version": "2026.12.31.3",
    "name": "Comic Market 109",
+   "nameEn": "Comic Market 109",
    "venue": "tokyo-big-sight",
    "file": "recipes/c109.project.json",
    "size": 25754,
@@ -24,12 +48,33 @@
   },
   {
    "type": "venue",
+   "id": "necc-shanghai",
+   "version": "2027.1.1",
+   "name": "国家会展中心（上海）",
+   "nameEn": "National Exhibition and Convention Center (Shanghai)",
+   "file": "venues/necc-shanghai/necc-shanghai.venue.json",
+   "size": 327892,
+   "sha256": "306c9493049e9a8ed54fedbf56445bc3f1c0f245546aa6d7b6de83c1159a9dec"
+  },
+  {
+   "type": "venue",
+   "id": "poly-pwtc",
+   "version": "2027.1.1",
+   "name": "广州保利世贸博览馆",
+   "nameEn": "Poly World Trade Center Expo (Guangzhou)",
+   "file": "venues/poly-pwtc/poly-pwtc.venue.json",
+   "size": 285054,
+   "sha256": "37613efc81c72dede5095cb5d50038da698c536421388b46c99faf963ff5e334"
+  },
+  {
+   "type": "venue",
    "id": "tokyo-big-sight",
-   "version": "2026.12.31.6",
+   "version": "2026.12.31.7",
    "name": "东京 Big Sight（东京国际展示场）",
+   "nameEn": "Tokyo Big Sight",
    "file": "venues/tokyo-big-sight/tokyo-big-sight.venue.json",
-   "size": 621190,
-   "sha256": "9c953bb83675783abc4c8804ea27fa0c13b4556717c931dc79c6da3bc9651797"
+   "size": 621690,
+   "sha256": "7d06411b647b7271538ce2fbba73014153dcfcac84a2384f43c8764516dfa1a1"
   }
  ]
 }

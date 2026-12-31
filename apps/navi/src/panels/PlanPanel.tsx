@@ -118,7 +118,7 @@ function NavView() {
 
 export function PlanPanel() {
   const s = useApp((x) => x), plan = s.plan;
-  const [editing, setEditing] = useState(!plan);
+  const [editing, setEditing] = useState(false);
   const f = useMemo(() => forecast(s), [s.plan, s.nav, s.entries, s.position]);
   const showConfig = editing || !plan;
   const todo = plan?.result.stops.filter((x) => s.entries.find((e) => e.id === x.id)?.status === 'todo') ?? [];
@@ -132,7 +132,7 @@ export function PlanPanel() {
       {s.nav ? <NavView /> : (
         <header className="panel-head"><h1>{tr('路线')}</h1>
           {plan ? <button type="button" className="btn" onClick={() => setEditing(!editing)}>{showConfig ? tr('收起设置') : tr('调整设置')}</button> : null}
-          {plan ? <IconButton icon="trash" label={tr('清除路线')} onClick={() => { clearPlan(); setEditing(true); }} /> : null}</header>
+          {plan ? <IconButton icon="trash" label={tr('清除路线')} onClick={() => { setEditing(false); void clearPlan(); }} /> : null}</header>
       )}
       {!s.nav && gates(s).length ? <Group><button type="button" className="cell nav row" onClick={() => set({ dialog: { type: 'access' } })}><span className="cell-icon"><Icon name="walk" size={20} /></span><span className="grow">{tr('从车站到会场入口')}</span><Icon name="chevron" size={16} /></button></Group> : null}
       {showConfig && !s.nav ? <Config onDone={() => setEditing(false)} /> : null}

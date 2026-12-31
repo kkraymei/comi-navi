@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { auditEvent, EventIndex, validateEvent, type EventPackage, type VenuePackage } from '@cmmap/core';
+import { auditEvent, defaultRouteOptions, EventIndex, NavGraph, pointInPolygon, validateEvent, validateVenue, type EventPackage, type VenuePackage } from '@cmmap/core';
 import { buildEvent, buildFrame, suggestBlocks, type BuiltFrame, type MapProject } from '@cmmap/mapkit';
 import { INDEX_FILE, indexJson, listPacks } from '../pack-index.ts';
 import { EVENT_DIR, LOCAL_DIR, RECIPE_DIR, ROOT, VENUE_DIR } from '../paths.ts';
@@ -37,11 +37,18 @@ describe('示例展会', () => {
 describe('分发边界', () => {
   // 未提交的新文件也要查
   const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && fs.existsSync(path.join(ROOT, f)));
-  it('仓库里的 PDF 只有自制的示例，展会地图只有虚构展会', () => {
+  it('仓库里的 PDF 只有自制的示例，带摊位的展会地图只有虚构展会', () => {
     expect(files.filter((f) => /\.pdf$/i.test(f))).toEqual(['packs/events/demo/demo.pdf']);
     const events = files.filter((f) => f.endsWith('.event.json'));
-    expect(events).toEqual(['packs/events/demo/demo.event.json']);
-    for (const f of events) expect(read<EventPackage>(path.join(ROOT, f)).sample).toBe(true);
+    expect(events).toContain('packs/events/demo/demo.event.json');
+    for (const f of events) {
+      const e = read<EventPackage>(path.join(ROOT, f));
+      if (e.sample) continue;
+      // 真实展会只收日期、入场口与用馆这些事实，不收图面上的任何东西
+      expect([e.desks.no.length, e.blocks.length, e.corporate.length, e.structures.length, e.zones.length], f).toEqual([0, 0, 0, 0, 0]);
+      expect(e.sources.length, f).toBeGreaterThan(0);
+      for (const x of e.sources) expect(x.url, f).toMatch(/^https:/);
+    }
   });
   it('布局规则只有解析参数：没有图片、逐桌坐标、企业摊位或描出的轮廓', () => {
     const recipes = files.filter((f) => f.startsWith('packs/recipes/') && f.endsWith('.json'));
@@ -60,6 +67,40 @@ describe('分发边界', () => {
     const e = buildEvent(c109, [], venue);
     expect(validateEvent(e, venue).filter((i) => i.level === 'error')).toEqual([]);
     expect([e.desks.no.length, e.corporate.length, e.days.length, new EventIndex(e).booths.length]).toEqual([0, 0, 3, 0]);
+  });
+});
+
+describe('没有平面图、只标到馆的展会', () => {
+  const load = (id: string) => { const project = read<MapProject>(path.join(EVENT_DIR, id, `${id}.project.json`)), v = read<VenuePackage>(path.join(VENUE_DIR, project.event.venue.id, `${project.event.venue.id}.venue.json`)); return { project, venue: v, event: read<EventPackage>(path.join(EVENT_DIR, id, `${id}.event.json`)) }; };
+  it.each(['firefly40', 'bw2026'])('%s：由工程重新生成结果一致；从每个入场口都能走到每个馆再走回来，无台阶也行', (id) => {
+    const { project, venue: v, event } = load(id), g = NavGraph.build(v, event);
+    expect(JSON.stringify(buildEvent(project, [], v))).toBe(JSON.stringify(event));
+    expect(validateEvent(event, v)).toEqual([]);
+    const gates = event.access!.entrances.map((x) => v.pois.find((p) => p.id === x.poi)!);
+    expect(gates.length).toBeGreaterThan(2);
+    for (const h of event.numbering.halls!) for (const p of gates) for (const stepFree of [false, true]) {
+      const o = { ...defaultRouteOptions(), stepFree, conditions: { elevator: stepFree } }, a = g.snap(p.level, p.at, 5)!, b = g.snap(h.level, h.access, 1)!;
+      expect(pointInPolygon(h.at, v.spaces.find((x) => x.id === h.space)!.polygon)).toBe(true);
+      expect(g.route(a, b, o) && g.route(b, a, o), `${p.name} → ${h.space} stepFree=${stepFree}`).toBeTruthy();
+    }
+  });
+  it.each(['poly-pwtc', 'necc-shanghai'])('%s：内陆场馆整圆都是陆地；每个车站都能走到入口；名称都有英文', (id) => {
+    const v = read<VenuePackage>(path.join(VENUE_DIR, id, `${id}.venue.json`)), g = NavGraph.build(v), { center, radius } = v.extent!;
+    expect(validateVenue(v)).toEqual([]);
+    for (let a = 0; a < 6; a++) expect(v.basemap.some((b) => b.kind === 'land' && pointInPolygon([center[0] + Math.cos(a) * (radius - 5), center[1] + Math.sin(a) * (radius - 5)], b.points))).toBe(true);
+    const gate = v.pois.find((p) => p.kind === 'entrance')!, stations = v.pois.filter((p) => p.kind === 'station');
+    expect(stations.length).toBeGreaterThan(2);
+    for (const s of stations) { const p = g.route(g.snap(s.level, s.at, 200)!, g.snap(gate.level, gate.at, 5)!, defaultRouteOptions()); expect(p, s.name).toBeTruthy(); expect(p!.meters, s.name).toBeLessThan(4 * Math.hypot(s.at[0] - gate.at[0], s.at[1] - gate.at[1]) + 100); }
+    // 设施与停车场：离路不超过 App 的吸附距离，走得到入口；说明也有英文
+    const fixed = v.pois.filter((p) => /^(toilet|info|aid|locker|food|atm)$/.test(p.kind));
+    expect(fixed.some((p) => p.kind === 'toilet')).toBe(true);
+    expect(v.parking!.length).toBeGreaterThan(4);
+    const e = read<EventPackage>(path.join(EVENT_DIR, id === 'poly-pwtc' ? 'firefly40' : 'bw2026', `${id === 'poly-pwtc' ? 'firefly40' : 'bw2026'}.event.json`)), full = NavGraph.build(v, e);
+    for (const p of [...fixed, ...v.parking!]) { const from = full.snap(p.level, p.at, 80); expect(from && full.route(from, full.snap(gate.level, gate.at, 5)!, defaultRouteOptions()), `${p.name} ${p.level}`).toBeTruthy(); }
+    for (const n of [v.parkingNote!, ...[...fixed, ...v.parking!].map((x) => x.note ?? ''), ...v.parking!.map((x) => x.name)]) expect(/[^\x00-\x7f]/.test(n) && !v.i18n!.en![n] ? n : null).toBeNull();
+    for (const n of [...v.spaces, ...v.pois].map((x) => x.name)) expect(/[^\x00-\x7f]/.test(n) && !v.i18n!.en![n] ? n : null).toBeNull();
+    // 地面层在最前，App 以它为默认楼层
+    expect(v.levels[0]!.elevation).toBe(0);
   });
 });
 

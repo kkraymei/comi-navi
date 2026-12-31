@@ -35,6 +35,17 @@ for (const f of find(EVENT_DIR, '.event.json')) {
   const entrance = v.pois.find((p) => p.kind === 'entrance');
   const from = entrance && g.snap(entrance.level, entrance.at);
   if (!from) { fail('场馆包没有可用的入口'); continue; }
+  if (e.numbering.halls?.length && !idx.booths.length) {
+    // 没有平面图的展会：每个入场口都要能走到每个馆，再走回来
+    const o = { ...defaultRouteOptions(), stepFree: true, conditions: { elevator: true } };
+    let ok = 0;
+    for (const h of e.numbering.halls) for (const x of e.access?.entrances ?? []) {
+      const p = v.pois.find((q) => q.id === x.poi), a = p && g.snap(p.level, p.at, 5), b = g.snap(h.level, h.access, 1);
+      if (a && b && g.route(a, b, defaultRouteOptions()) && g.route(b, a, defaultRouteOptions()) && g.route(a, b, o)) ok++; else fail(`${x.name} 与 ${h.space} 之间走不通`);
+    }
+    console.log(`  没有摊位地图，编号标到 ${e.numbering.halls.length} 个馆；入场口与各馆之间 ${ok} 条路线可走`);
+    continue;
+  }
   const audit = auditEvent(v, e);
   report(audit.issues);
   console.log(`  从正门可达 ${audit.reachable}/${audit.total} 个摊位，无台阶可达 ${audit.stepFree}/${audit.total}`);

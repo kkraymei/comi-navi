@@ -5,7 +5,7 @@ import { startGps, stopGps } from '../gps.ts';
 import { mapRef } from '../map/controller.ts';
 import { ocrProvider, type OcrProvider } from '../ocr.ts';
 import { relocate } from '../plan.ts';
-import { allPois, levelName, set, setPosition, toast, useApp } from '../store.ts';
+import { allPois, codeExample, hallOnly, levelName, set, setPosition, toast, useApp } from '../store.ts';
 import { Field, Group, Icon, Modal } from '../ui.tsx';
 
 export function LocateDialog() {
@@ -34,10 +34,10 @@ export function LocateDialog() {
     <Modal title={tr('我在哪里')} onClose={close} footer={<><span className="grow">{res?.ok ? tr('{0} · {1} · 误差约 {2} 米', [res.position.label, levelName(s, res.position.level), Math.round(res.position.accuracy)]) : null}</span><button type="button" className="btn primary" disabled={!res?.ok} onClick={apply}>{tr('设为当前位置')}</button></>}>
       <div className="form">
         <Field label={tr('附近看到的摊位编号')} error={res && !res.ok ? (res.reason === 'conflict' ? tr('这些编号彼此相距很远，请核对') : tr('没有认出本届地图中的编号')) : null}
-          hint={res?.ok && res.ignored.length ? tr('已忽略相距较远的 {0}', [res.ignored.map((x) => x.code).join(tr('、'))]) : tr('输入一个即可；两三个更准，例如「東ア-14 ア15」')}>
+          hint={res?.ok && res.ignored.length ? tr('已忽略相距较远的 {0}', [res.ignored.map((x) => x.code).join(tr('、'))]) : hallOnly(s.event!) ? tr('这场展会只能定位到馆，例如 {0}', [codeExample(s.event!)]) : tr('输入一个即可；两三个更准，例如「東ア-14 ア15」')}>
           <textarea id="locate-text" rows={2} autoFocus value={text} onChange={(e) => { setSource('booth'); setText(e.target.value); }} />
         </Field>
-        <div className="row"><button type="button" className="btn" onClick={() => setPicker(true)}><b lang="ja">あ</b>{tr('用假名表选择编号')}</button></div>
+        {s.index!.booths.length ? <div className="row"><button type="button" className="btn" onClick={() => setPicker(true)}><b lang="ja">あ</b>{tr('用假名表选择编号')}</button></div> : null}
         {ocr ? <div className="row"><button type="button" className="btn" onClick={() => file.current?.click()}><Icon name="camera" size={18} />{tr('拍摊位牌识别')}</button><input ref={file} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { void scan(e.target.files?.[0]); e.target.value = ''; }} /></div>
           : <p className="hint">{tr('也可以用手机相机的取字功能（iPhone 实况文本、Google Lens）拍摊位牌，把文字整段粘贴到这里，会自动找出编号。')}</p>}
         <section><h2>{tr('其他方式')}</h2>

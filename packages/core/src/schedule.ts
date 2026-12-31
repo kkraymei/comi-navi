@@ -91,7 +91,7 @@ export function parseTimes(text: string): TimesResult {
 
 // ─────────────── 日期 ───────────────
 
-const WEEK: Record<string, string> = { 一: '月', 二: '火', 三: '水', 四: '木', 五: '金', 六: '土', 日: '日', 天: '日' };
+export const WEEK: Record<string, string> = { 一: '月', 二: '火', 三: '水', 四: '木', 五: '金', 六: '土', 日: '日', 天: '日' };
 export interface DaysResult { days: number[]; rest: string; /** 写了日期，但不在会期内 */ off: string[] }
 export function findDays(text: string, e: EventPackage): DaysResult {
   const got = new Set<number>(), off: string[] = [], add = (n: number, raw: string) => { if (e.days.some((d) => d.id === n)) got.add(n); else off.push(raw.trim()); };
@@ -130,6 +130,11 @@ export function findArea(text: string, c: ScheduleContext): { area: PresenceArea
   for (const m of s.matchAll(/(?:[東东西南]\s*(?:館|馆|展示棟|展厅)?\s*|\b(?:east|west|south)\s*(?:hall\s*)?)(\d)\s*(?:号馆|号館|ホール|hall|館|馆)?(?![\d:])/gi)) {
     const key = hallKeys(m[0])[0], hit = c.venue.spaces.find((x) => x.kind === 'hall' && hallKeys(x.name)[0] === key);
     if (hit) eat(m[0], space(hit.id));
+  }
+  // 「3号馆」「4.1H」：馆名里只有数字的场馆
+  for (const m of s.matchAll(/(?<![\w.])(\d{1,2}(?:\.\d)?)\s*(?:号馆|號館|号館|馆|館|H(?![a-z]))/gi)) {
+    const hit = c.venue.spaces.find((x) => x.kind === 'hall' && /^([\d.]+)\s*(?:号馆|H)$/.exec(x.name)?.[1] === m[1])?.id ?? c.event.numbering.halls?.find((x) => x.hall === m[1])?.space;
+    if (hit) eat(m[0], space(hit));
   }
   const roof = c.venue.spaces.find((x) => /屋上/.test(x.name));
   for (const m of s.matchAll(/屋上(?:展示場|庭園|緑化広場|エリア)?|屋顶(?:展场|摄影区)?|天台|roof\s*top/gi)) if (roof) eat(m[0], space(roof.id));

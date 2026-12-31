@@ -82,6 +82,8 @@ export type Dialog =
   | { type: 'access' }
   | { type: 'image'; id: string }
   | { type: 'build'; id?: string }
+  | { type: 'packs' }
+  | { type: 'filter' }
   | { type: 'about' };
 
 export interface State {
@@ -171,7 +173,7 @@ export async function boot(): Promise<void> {
     const all = { ...defaultSettings, ...settings };
     set({ packs, settings: all, lang: applyLang(all) });
     const events = eventChoices(packs);
-    const pick = events.find((e) => e.id === last) ?? events[0];
+    const pick = events.find((e) => e.id === last) ?? events.find((e) => e.id === 'demo') ?? events[0];
     if (!pick) throw new Error(tr('没有可用的展会地图包'));
     try { await openEvent(pick.id); }
     catch (e) {
@@ -280,6 +282,11 @@ export function pickSpot(draft: Partial<Entry> = {}): void {
 export const conditionList = (s: State): AccessCondition[] => s.graph?.conditions ?? [];
 export const conditionOn = (s: State, c: AccessCondition): boolean => s.settings.conditions[c.id] ?? c.defaultEnabled;
 
+/** 没有逐个摊位的地图，编号只能标到馆 */
+export const hallOnly = (e: EventPackage): boolean => !!e.numbering.halls?.length && !e.desks.no.length && !e.corporate.length;
+export const codeExample = (e: EventPackage): string => { const h = e.numbering.halls!; return tr('{0}、{1}', [`${h[0]!.label}A01`, `${(h[1] ?? h[0]!).label}B12`]); };
+export const currencyOf = (e: EventPackage): string => e.currency ?? 'JPY';
+export const budgetLabel = (e: EventPackage): string => (currencyOf(e) === 'JPY' ? tr('预算（日元）') : currencyOf(e) === 'CNY' ? tr('预算（人民币）') : tr('预算（{0}）', [currencyOf(e)]));
 export function levelName(s: State, id: LevelId): string { return s.venue?.levels.find((l) => l.id === id)?.name ?? id; }
 export function spaceName(s: State, id: string): string { return tn(s.venue?.spaces.find((x) => x.id === id)?.name ?? id); }
 export function allPois(s: State): Poi[] { return [...(s.venue?.pois ?? []), ...(s.event?.pois ?? []), ...(s.venue?.parking ?? []).map(({ capacity: _capacity, ...p }) => ({ ...p, kind: 'parking' as const }))]; }

@@ -1,0 +1,203 @@
+{
+  "format": "cmmap.project",
+  "schema": 1,
+  "event": {
+    "id": "bw2026",
+    "version": "2027.1.1",
+    "name": {
+      "ja": "BilibiliWorld 2026",
+      "zh": "BilibiliWorld 2026（上海，2026 年 7 月）",
+      "en": "BilibiliWorld 2026 (Shanghai, July 2026)"
+    },
+    "venue": {
+      "id": "necc-shanghai",
+      "minVersion": "2027.1.1"
+    },
+    "timezone": "Asia/Shanghai",
+    "currency": "CNY",
+    "days": [
+      {
+        "id": 1,
+        "date": "2026-07-10",
+        "label": "第 1 天",
+        "weekday": "金",
+        "hours": {
+          "circle": [
+            "08:30",
+            "17:00"
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "date": "2026-07-11",
+        "label": "第 2 天",
+        "weekday": "土",
+        "hours": {
+          "circle": [
+            "08:30",
+            "17:00"
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "date": "2026-07-12",
+        "label": "第 3 天",
+        "weekday": "日",
+        "hours": {
+          "circle": [
+            "08:30",
+            "17:00"
+          ]
+        }
+      }
+    ],
+    "numbering": {
+      "pad": 2,
+      "splits": []
+    },
+    "halls": [
+      {
+        "hall": "1",
+        "label": "1",
+        "space": "h1"
+      },
+      {
+        "hall": "2",
+        "label": "2",
+        "space": "h2"
+      },
+      {
+        "hall": "3",
+        "label": "3",
+        "space": "h3"
+      },
+      {
+        "hall": "4",
+        "label": "4",
+        "space": "h4"
+      },
+      {
+        "hall": "5",
+        "label": "5",
+        "space": "h5"
+      },
+      {
+        "hall": "6",
+        "label": "6",
+        "space": "h6"
+      },
+      {
+        "hall": "7",
+        "label": "7",
+        "space": "h7"
+      },
+      {
+        "hall": "8",
+        "label": "8",
+        "space": "h8"
+      }
+    ],
+    "usage": [
+      {
+        "space": "h1",
+        "use": "corporate"
+      },
+      {
+        "space": "h2",
+        "use": "corporate"
+      },
+      {
+        "space": "h3",
+        "use": "corporate"
+      },
+      {
+        "space": "h4",
+        "use": "corporate"
+      },
+      {
+        "space": "h5",
+        "use": "corporate"
+      },
+      {
+        "space": "h6",
+        "use": "corporate"
+      },
+      {
+        "space": "h7",
+        "use": "corporate"
+      },
+      {
+        "space": "h8",
+        "use": "corporate"
+      }
+    ],
+    "closedPortals": [],
+    "conditions": [],
+    "access": {
+      "entrances": [
+        {
+          "poi": "v0",
+          "name": "西登录厅",
+          "note": "地铁 2 号线 4、5、6、8 号口出站后最近。"
+        },
+        {
+          "poi": "v4",
+          "name": "北登录厅",
+          "note": "按票种分流入场，各入口的开放安排以当年公告为准。"
+        },
+        {
+          "poi": "v8",
+          "name": "东登录厅",
+          "note": "按票种分流入场，各入口的开放安排以当年公告为准。"
+        },
+        {
+          "poi": "v12",
+          "name": "南登录厅",
+          "note": "按票种分流入场，各入口的开放安排以当年公告为准。"
+        }
+      ],
+      "recommended": "v16",
+      "note": "展会已于 2026 年 7 月 12 日结束，此处保留作参考。每天 08:30–17:00，16:00 停止检票，凭实名电子票与身份证件原件入场。"
+    },
+    "i18n": {
+      "en": {
+        "第 1 天": "Day 1",
+        "第 2 天": "Day 2",
+        "第 3 天": "Day 3",
+        "西登录厅": "West",
+        "北登录厅": "North",
+        "东登录厅": "East",
+        "南登录厅": "South",
+        "按票种分流入场，各入口的开放安排以当年公告为准。": "Entry was split by ticket type; check that year’s announcements for each gate.",
+        "地铁 2 号线 4、5、6、8 号口出站后最近。": "Closest to Metro Line 2 Exits 4, 5, 6 and 8.",
+        "展会已于 2026 年 7 月 12 日结束，此处保留作参考。每天 08:30–17:00，16:00 停止检票，凭实名电子票与身份证件原件入场。": "This event ended on July 12, 2026 and is kept for reference. 08:30–17:00 daily, last admission 16:00; real-name e-ticket and original ID required.",
+        "没有找到主办方公开的完整平面图，因此没有逐个展位的位置；展位编号（如「3A24」）第一位数字是馆号，只标到所在的馆。": "No complete public floor plan was found, so individual booth positions are not available. The first digit of a booth code (such as 3A24) is the hall; codes are shown at hall level only.",
+        "公开资料称使用 8 个馆。2.1H、3H、4.1H、5.1H、6.1H 有公开的展位编号可以对应，1.1H 有换货柜台；7.1H 与 8.1H 为推断。": "Public reports say 8 halls were used. Published booth codes match 2.1H, 3H, 4.1H, 5.1H and 6.1H, and 1.1H had an exchange counter; 7.1H and 8.1H are inferred.",
+        "馆内通道为估算用的示意线，不代表现场布置。": "Lines inside halls are schematic, for time estimates only.",
+        "bilibili 会员购：BilibiliWorld 2026（日期、时间、入场须知）": "bilibili ticket page: BilibiliWorld 2026 (dates, hours, entry rules)",
+        "上观新闻：BilibiliWorld 2026（规模与分流入场）": "Shanghai Observer: BilibiliWorld 2026 (scale and entry flow)"
+      }
+    },
+    "notes": [
+      "没有找到主办方公开的完整平面图，因此没有逐个展位的位置；展位编号（如「3A24」）第一位数字是馆号，只标到所在的馆。",
+      "公开资料称使用 8 个馆。2.1H、3H、4.1H、5.1H、6.1H 有公开的展位编号可以对应，1.1H 有换货柜台；7.1H 与 8.1H 为推断。",
+      "馆内通道为估算用的示意线，不代表现场布置。"
+    ],
+    "references": [
+      {
+        "title": "bilibili 会员购：BilibiliWorld 2026（日期、时间、入场须知）",
+        "url": "https://show.bilibili.com/platform/detail.html?id=1001653",
+        "retrieved": "2026-12-31"
+      },
+      {
+        "title": "上观新闻：BilibiliWorld 2026（规模与分流入场）",
+        "url": "https://www.shobserver.cn/sgh/detail?id=4018387",
+        "retrieved": "2026-12-31"
+      }
+    ]
+  },
+  "sources": [],
+  "frames": []
+}

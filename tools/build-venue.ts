@@ -19,8 +19,10 @@ interface VenueSource {
   spaces: (Omit<Space, 'polygon'> & { polygon?: Vec2[]; osm?: number })[];
   network: { nodes: Record<string, N3>; portals: Record<string, N3>; edges: EdgeSrc[]; attach: string[] };
   pois: Omit<Poi, 'id'>[];
-  osm: { file: string; buildingExclude: number[]; poiLevel: Record<string, string>; walkThrough: string[]; /** 核心区里与场馆高架平台无关、属于街道人行道的桥 */ streetBridges: number[] };
-  parking: Omit<ParkingLot, 'id' | 'level'>[];
+  osm: { file: string; buildingExclude: number[]; poiLevel: Record<string, string>; walkThrough: string[]; /** 核心区里与场馆高架平台无关、属于街道人行道的桥 */ streetBridges: number[];
+    /** 人行道在 OSM 里很不完整的地方（国内多数城市）：普通道路也算可以步行，断开的小段接到最近的路上 */ walkRoads?: true;
+    /** 车站点 id → 显示名称。没有写出的车站不收录；省略整项时按东京临海一带的线路命名 */ stations?: Record<string, string> };
+  parking: Omit<ParkingLot, 'id' | 'level'>[]; parkingNote?: string; timezone?: string;
   sources: SourceRef[]; disclaimer: string;
   /** osm 引用建筑分层轮廓；space 引用本场馆的空间；box 是轴对齐矩形 [x0, y0, x1, y1] */
   model: (Omit<ModelPart, 'polygon' | 'top'> & { osm?: number; space?: string; box?: [number, number, number, number]; polygon?: Vec2[]; topOsm?: number; note?: string })[];
@@ -85,6 +87,8 @@ const distantRoad = (w: OsmWay) => {
 
 // 陆地与水面铺满远景范围：平面图在圆外盖住，立体视图逐渐淡出
 const surface = (kind: 'land' | 'water', pts: Vec2[]) => { const c = simplify(clipPolygon(pts, wide), pts.some((p) => within(view, p)) ? 1 : 4).map(r1); if (c.length >= 3 && Math.abs(polygonArea(c)) > 60) basemap.push({ kind, points: c }); };
+// 内陆没有海岸线，整个范围都是陆地
+if (!osm.ways.some((w) => w.tags['natural'] === 'coastline')) surface('land', Array.from({ length: 128 }, (_, i): Vec2 => [wide.center[0] + Math.cos((i * Math.PI) / 64) * wide.radius, wide.center[1] + Math.sin((i * Math.PI) / 64) * wide.radius]));
 const shores = join(osm.ways.filter((w) => w.tags['natural'] === 'coastline').map((w) => w.nodes), true);
 for (const p of landFrom(shores.map((c) => c.map(local)), shores.map((c) => c[0] === c.at(-1)), wide)) surface('land', p);
 for (const { id, members } of osm.water) {
@@ -136,6 +140,14 @@ const addNode = (x: number, y: number, level: string): number => {
 };
 for (const [k, [x, y, l]] of Object.entries(src.network.nodes)) nodeId.set(k, addNode(x, y, l));
 for (const [k, [x, y, l]] of Object.entries(src.network.portals)) { const n = addNode(x, y, l); nodeId.set(k, n); portals[k] = n; }
+/** 把断开的小段接到最近的另一段上，最远 45 m */
+function bridgeGaps(): void {
+  const root = new Map<number, number>(), top = (x: number): number => { while ((root.get(x) ?? x) !== x) x = root.get(x)!; return x; }, at = new Map<number, Vec2>();
+  for (const s of segs) { root.set(top(s.a), top(s.b)); at.set(s.a, s.pts[0]!); at.set(s.b, s.pts.at(-1)!); }
+  const all = [...at], near: { a: number; b: number; d: number }[] = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const d = dist(all[i]![1], all[j]![1]); if (d < 45 && top(all[i]![0]) !== top(all[j]![0])) near.push({ a: all[i]![0], b: all[j]![0], d }); }
+  for (const { a, b } of near.sort((x, y) => x.d - y.d)) if (top(a) !== top(b)) { root.set(top(a), top(b)); segs.push({ a, b, pts: [at.get(a)!, at.get(b)!], kind: 'outdoor' }); }
+}
 const addEdge = (a: number, b: number, kind: EdgeKind, o: { name?: string; oneway?: boolean; cond?: string } = {}) => {
   const i = edges.push([a, b, EDGE_KINDS.indexOf(kind), o.oneway ? EDGE_ONEWAY : 0]) - 1;
   if (o.name) names[i] = o.name;
@@ -148,9 +160,16 @@ for (const e of src.network.edges) for (let i = 0; i + 1 < e.path.length; i++) {
 }
 
 // ── 路网：OSM 地面步行道 ──（tunnel 在这里多指高架平台下方的地面通道，保留）
+/** 清单里的第一层就是地面层，地下层排在后面 */
 const ground = levelIds[0]!;
 const solid = spaces.filter((s) => (s.kind === 'hall' || s.kind === 'corridor') && s.level === ground && !src.osm.walkThrough.includes(s.id)).map((s) => s.polygon);
+const STREET = /^(primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$/;
 const walk = osm.ways.filter(({ id, tags: t, nodes: ns }) => {
+  if (src.osm.walkRoads) {
+    if (num(t['layer'])! < 0 || t['tunnel'] === 'yes') return false;
+    // 会场一带的服务道路多是货运通道，由人工路网代替
+    if (STREET.test(t['highway'] ?? '')) return t['bridge'] !== 'yes' && !/^(no|private)$/.test(t['access'] ?? '') && t['foot'] !== 'no' && !(t['highway'] === 'service' && ns.map(local).some(inCore));
+  }
   if (!/^(footway|path|pedestrian|cycleway|crossing|steps)$/.test(t['highway'] ?? '') || t['indoor'] || /^(no|private)$/.test(t['access'] ?? '') || t['foot'] === 'no') return false;
   return src.osm.streetBridges.includes(id) || !ns.map(local).some(inCore) || (t['highway'] !== 'steps' && !t['bridge'] && !(num(t['level'])! >= 1) && !(num(t['layer'])! >= 1));
 });
@@ -168,6 +187,7 @@ for (const w of walk) {
 }
 // 只保留最大连通分量，避免把用户吸附到孤立小径
 const parent = new Map<number, number>();
+if (src.osm.walkRoads) bridgeGaps();
 const find = (x: number): number => { let r = x; while ((parent.get(r) ?? r) !== r) r = parent.get(r)!; parent.set(x, r); return r; };
 for (const s of segs) parent.set(find(s.a), find(s.b));
 const count = new Map<number, number>();
@@ -178,6 +198,8 @@ const groundNodes: number[] = [];
 const osmN = (n: number, p: Vec2) => { let v = osmNode.get(n); if (v === undefined) { v = addNode(p[0], p[1], ground); osmNode.set(n, v); groundNodes.push(v); } return v; };
 for (const s of segs) {
   if (find(s.a) !== main || (s.a === s.b && s.pts.length < 3)) continue;
+  // 国内道路折点稀疏，会场附近每 30 m 补一个点，入口才接得上
+  if (src.osm.walkRoads && s.pts.some((p) => Math.hypot(p[0] - view.center[0], p[1] - view.center[1]) < 900)) s.pts = s.pts.flatMap((p, i) => { const q = s.pts[i + 1]; if (!q) return [p]; const n = Math.ceil(dist(p, q) / 30); return Array.from({ length: n || 1 }, (_, k): Vec2 => [p[0] + ((q[0] - p[0]) * k) / (n || 1), p[1] + ((q[1] - p[1]) * k) / (n || 1)]); });
   let prev = osmN(s.a, s.pts[0]!);
   for (let i = 1; i < s.pts.length; i++) {
     const last = i === s.pts.length - 1;
@@ -206,6 +228,11 @@ for (const p of osm.pois) {
   // OSM 的 level=1 在 Big Sight 一带指 2F；场馆外统一算地面
   const inVenue = spaces.find((s) => s.level !== ground && pointInPolygon(at, s.polygon));
   const level = src.osm.poiLevel[p.id] ?? (Number(t['level']) >= 1 && inVenue ? inVenue.level : ground);
+  if (kind === 'station' && src.osm.stations) {
+    const name = src.osm.stations[p.id];
+    if (name) pois.push({ id: `o${p.id}`, kind, level: ground, at, name });
+    continue;
+  }
   if (kind === 'station') {
     // 会场旁的几座车站人工给出了准确的站台楼层，不重复添加
     const line = { ゆりかもめ: 'ゆりかもめ', 東京臨海高速鉄道: 'りんかい線' }[t['operator'] ?? ''];
@@ -230,14 +257,14 @@ const model: ModelPart[] = src.model.map(({ osm: way, space, topOsm, box: b, not
 });
 // 只保留用得到的译文
 const parking: ParkingLot[] = src.parking.map((p, i) => ({ id: `p${i}`, level: ground, ...p }));
-const used = new Set<string>([...parking.flatMap((p) => [p.name, p.note ?? '']), ...spaces.map((s) => s.name), ...pois.flatMap((p) => [p.name, p.note ?? '']), ...basemap.map((b) => b.name ?? ''), ...Object.values(names), ...src.conditions.flatMap((c) => [c.label, c.note ?? '']), ...src.sources.map((s) => s.title), src.disclaimer]);
+const used = new Set<string>([src.parkingNote ?? '', ...parking.flatMap((p) => [p.name, p.note ?? '']), ...spaces.map((s) => s.name), ...pois.flatMap((p) => [p.name, p.note ?? '']), ...basemap.map((b) => b.name ?? ''), ...Object.values(names), ...src.conditions.flatMap((c) => [c.label, c.note ?? '']), ...src.sources.map((s) => s.title), src.disclaimer]);
 for (const l of ['zh', 'en'] as const) i18n[l] = Object.fromEntries(Object.entries(i18n[l]).filter(([k, v]) => used.has(k) && v !== k));
 const missing = [...new Set([...parking.flatMap((p) => [p.name, p.note ?? '']), ...spaces.map((s) => s.name), ...pois.map((p) => p.name), ...basemap.map((b) => b.name ?? ''), ...Object.values(names), ...src.conditions.map((c) => c.label)])].filter((n) => !(n in i18n.en) && /[^\x00-\x7f]/.test(n));
 if (missing.length) console.log(`  没有英文名：${missing.join('、')}`);
 
 const pack: VenuePackage = {
   format: 'cmmap.venue', schema: 1, id: src.id, version: src.version, name: src.name, georef: src.georef, levels: src.levels,
-  view: { ...src.view, bearing: src.georef.bearing }, bounds: [[Math.floor(view.center[0] - view.radius), Math.floor(view.center[1] - view.radius)], [Math.ceil(view.center[0] + view.radius), Math.ceil(view.center[1] + view.radius)]], extent: src.extent, spaces, pois, parking, basemap, far,
+  view: { ...src.view, bearing: src.georef.bearing }, bounds: [[Math.floor(view.center[0] - view.radius), Math.floor(view.center[1] - view.radius)], [Math.ceil(view.center[0] + view.radius), Math.ceil(view.center[1] + view.radius)]], extent: src.extent, spaces, pois, parking, ...(src.parkingNote ? { parkingNote: src.parkingNote } : {}), ...(src.timezone ? { timezone: src.timezone } : {}), basemap, far,
   network: { levels: levelIds, nodes, edges, portals, conditions, names }, conditions: src.conditions, model, i18n,
   sources: src.sources.map((s) => (s.title === 'OpenStreetMap' ? { ...s, retrieved: osm.timestamp.slice(0, 10) } : s)), disclaimer: src.disclaimer,
 };

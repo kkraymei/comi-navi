@@ -26,16 +26,18 @@ export const POI_STYLE: Record<PoiKind, { text: string; color: string; minzoom: 
 };
 /** 英文界面的字块；字母和符号两种语言通用 */
 const EN_TEXT: Partial<Record<PoiKind, string>> = { station: 'STN', entrance: 'IN', exit: 'OUT', shipping: 'SHIP', sales: 'SHOP', stairs: 'ST', 'toilet-m': 'M', 'toilet-f': 'W', store: 'CVS', food: 'FOOD', locker: 'BAG' };
+/** 中国大陆场馆的字块；日本的场馆保留现场看得到的日文字 */
+const CN_TEXT: Partial<Record<PoiKind, string>> = { station: '站', shipping: '寄', sales: '售', stairs: '梯', food: '食', locker: '存' };
 export const POI_LABEL: Record<PoiKind, string> = {
   station: '车站', entrance: '入口', exit: '出口', aid: '救护室', info: '咨询・窗口', meet: '集合点', shipping: '快递发送', sales: '贩售', escalator: '扶梯', stairs: '楼梯', elevator: '电梯',
-  toilet: '厕所', 'toilet-m': '男厕', 'toilet-f': '女厕', store: '便利店', atm: 'ATM', bus: '巴士站', parking: '停车场', food: '餐饮', locker: '寄存柜',
+  toilet: '厕所', 'toilet-m': '男厕', 'toilet-f': '女厕', store: '便利店', atm: 'ATM', bus: '巴士站', parking: '停车场', food: '餐饮', locker: '寄存',
 };
 
 const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, g: c.getContext('2d', { willReadFrequently: true })! }; };
 const R = 3;
 
-export function poiImage(kind: PoiKind): ImageData {
-  const { color } = POI_STYLE[kind], text = (getLang() === 'en' ? EN_TEXT[kind] : undefined) ?? POI_STYLE[kind].text;
+export function poiImage(kind: PoiKind, japan = true): ImageData {
+  const { color } = POI_STYLE[kind], text = (getLang() === 'en' ? EN_TEXT[kind] : japan ? undefined : CN_TEXT[kind]) ?? POI_STYLE[kind].text;
   const w = text.length >= 4 ? 36 : text.length >= 3 ? 30 : 22, h = 22;
   const { g } = canvas((w + 4) * R, (h + 4) * R);
   g.scale(R, R); g.translate(2, 2);

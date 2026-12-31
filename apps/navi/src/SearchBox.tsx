@@ -4,7 +4,7 @@ import { BoothPicker, reading } from './BoothPicker.tsx';
 import { dayItems, spotSelection } from './info.ts';
 import { mapRef } from './map/controller.ts';
 import { itemText, placeLabel } from './panels/InfoPanel.tsx';
-import { allPois, set, setDay, spaceName, useApp, type Selection } from './store.ts';
+import { allPois, codeExample, hallOnly, levelName, set, setDay, spaceName, useApp, type Selection } from './store.ts';
 import { Icon, PriorityBadge } from './ui.tsx';
 import { POI_LABEL } from './map/icons.ts';
 
@@ -17,7 +17,7 @@ export function SearchBox() {
     const word = normalizeText(q).trim();
     if (!word) return [];
     const mine = filterEntries(s.entries, { ...emptyFilter(), text: word, days: [s.day] }, s.index).slice(0, 5).map((e) => ({ key: `e${e.id}`, sel: { type: 'entry', id: e.id } as Selection, title: `${e.code ?? ''} ${e.name}`.trim(), sub: tr('我的清单'), e }));
-    const booths = s.index!.suggest(word, 8).filter((r) => !mine.some((m) => m.e.code === r.code)).map((r) => ({ key: `b${r.code}`, sel: { type: 'booth', code: r.code } as Selection, title: r.code, sub: [reading(r.booth.block?.name), spaceName(s, r.booth.space), r.booth.level, s.index!.isOpenOn(r.booth, s.day) ? null : tr('当天不设摊')].filter(Boolean).join(' · '), e: null }));
+    const booths = s.index!.suggest(word, 8).filter((r) => !mine.some((m) => m.e.code === r.code)).map((r) => ({ key: `b${r.code}`, sel: { type: 'booth', code: r.code } as Selection, title: r.code, sub: [reading(r.booth.block?.name), spaceName(s, r.booth.space), levelName(s, r.booth.level), s.index!.isOpenOn(r.booth, s.day) ? null : tr('当天不设摊')].filter(Boolean).join(' · '), e: null }));
     const low = word.toLowerCase().replaceAll('东', '東');
     // 原文与译名都能搜到
     const has = (name: string) => name.normalize('NFKC').toLowerCase().includes(low) || tn(name).normalize('NFKC').toLowerCase().includes(low);
@@ -29,17 +29,18 @@ export function SearchBox() {
   const go = (sel: Selection) => { set({ selection: sel, tab: 'map' }); setOpen(false); input.current?.blur(); requestAnimationFrame(() => mapRef()?.focusSelection(sel)); };
   const show = open && q.trim() !== '';
   return (
-    <div className="search">
+    <div className={`search${open ? ' typing' : ''}`}>
       <form role="search" onSubmit={(e) => { e.preventDefault(); if (hits[0]) go(hits[0].sel); }}>
         <Icon name="search" size={20} />
-        <input id="search" ref={input} type="search" autoComplete="off" enterKeyHint="search" placeholder={tr('编号、社团、设施')} aria-label={tr('搜索摊位、清单或设施')} value={q} onFocus={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onBlur={() => setTimeout(() => setOpen(false), 150)} />
-        <button type="button" className="kana-btn" aria-label={tr('用假名表选择编号')} title={tr('用假名表选择编号')} onClick={() => setPicker(true)}><b lang="ja">あ</b></button>
-        <select aria-label={tr('展会日期')} value={s.day} onChange={(e) => setDay(Number(e.target.value))}>{s.event!.days.map((d) => <option key={d.id} value={d.id}>{tn(d.label)} {Number(d.date.slice(5, 7))}/{Number(d.date.slice(8))}</option>)}</select>
+        <input id="search" ref={input} type="search" autoComplete="off" enterKeyHint="search" placeholder={tr('编号或社团')} aria-label={tr('搜索摊位、清单或设施')} value={q} onFocus={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onBlur={() => setTimeout(() => document.activeElement !== input.current && setOpen(false), 150)} />
+        {s.index!.booths.length ? <button type="button" className="kana-btn" aria-label={tr('用假名表选择编号')} title={tr('用假名表选择编号')} onClick={() => setPicker(true)}><b lang="ja">あ</b></button> : null}
+        <span className="day-pick"><span aria-hidden="true">{tn(s.event!.days.find((d) => d.id === s.day)?.label ?? '')}<Icon name="updown" size={14} /></span>
+          <select aria-label={tr('展会日期')} value={s.day} onChange={(e) => setDay(Number(e.target.value))}>{s.event!.days.map((d) => <option key={d.id} value={d.id}>{tn(d.label)} {Number(d.date.slice(5, 7))}/{Number(d.date.slice(8))}</option>)}</select></span>
       </form>
       {show ? (
         <ul className="hits" role="listbox" aria-label={tr('搜索结果')}>
           {hits.map((h) => <li key={h.key}><button type="button" role="option" aria-selected={false} onPointerDown={(e) => e.preventDefault()} onClick={() => go(h.sel)}>{h.e ? <PriorityBadge p={h.e.priority} done={h.e.status !== 'todo'} /> : null}<span className="grow"><b>{h.title}</b><small>{h.sub}</small></span></button></li>)}
-          {!hits.length ? <li className="none">{tr('没有找到。编号可以写成「東ア14a」「ア14」「企业1111」，也可以用罗马字「shi45b」。')}<button type="button" className="btn" onPointerDown={(e) => e.preventDefault()} onClick={() => { setOpen(false); setPicker(true); }}><b lang="ja">あ</b>{tr('用假名表选择')}</button></li> : null}
+          {!hits.length ? <li className="none">{hallOnly(s.event!) ? tr('没有找到。编号要写上馆号，例如 {0}。', [codeExample(s.event!)]) : !s.index!.booths.length ? tr('没有找到。') : <>{tr('没有找到。编号可以写成「東ア14a」「ア14」「企业1111」，也可以用罗马字「shi45b」。')}<button type="button" className="btn" onPointerDown={(e) => e.preventDefault()} onClick={() => { setOpen(false); setPicker(true); }}><b lang="ja">あ</b>{tr('用假名表选择')}</button></>}</li> : null}
         </ul>
       ) : null}
       {picker ? <BoothPicker action={tr('在地图上查看')} onClose={() => setPicker(false)} onDone={(code) => { setPicker(false); setQ(code); go({ type: 'booth', code }); }} /> : null}

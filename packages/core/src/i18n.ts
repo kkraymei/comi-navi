@@ -41,4 +41,6 @@ export function tn(name: string): string {
   return TERMS[lang].reduce((s, [re, to]) => s.replace(re, to), name).replace(/ {2,}/g, ' ').trim();
 }
 /** 展会或场馆的名称 */
+/** 目录里的数据包名称：还没载入的包没有译文表，用目录自带的英文名 */
+export const packName = (p: { name: string; nameEn?: string }): string => (lang === 'en' && p.nameEn ? p.nameEn : tn(p.name));
 export const localName = (n: { ja: string; zh?: string; en?: string }): string => n[lang] ?? n.ja;

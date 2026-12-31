@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import { reading } from '../BoothPicker.tsx';
 import { describePlace, groupInfo, tn, tr, plannedCost, type Entry, type LevelId, type Poi, type Vec2, type VisitStatus } from '@cmmap/core';
 import { GateButtons } from '../dialogs/AccessDialog.tsx';
@@ -8,6 +8,7 @@ import { mapRef } from '../map/controller.ts';
 import { POI_LABEL } from '../map/icons.ts';
 import { finishStop, onRoutingChanged, relocate, startPlace, startStop } from '../plan.ts';
 import { allPois, get, placeOf, set, setBlocks, spaceName, toast, updateEntry, useApp, type State } from '../store.ts';
+import { Menu } from '../Menu.tsx';
 import { yen } from '../time.ts';
 import { Icon, IconButton, PriorityBadge, StatusText, Thumb } from '../ui.tsx';
 import { GroupSections, RefDetail } from './InfoPanel.tsx';
@@ -55,7 +56,7 @@ function describe(s: State): Info | null {
     if (!e) return null;
     const p = placeOf(s, e);
     const same = e.code && p ? s.entries.filter((x) => x.code === e.code && (x.day == null || x.day === s.day)) : [e];
-    return { title: e.code ?? (e.name || tr('自定义标记')), sub: p ? [p.space && spaceName(s, p.space), place(p.level)].filter(Boolean).join(' · ') : tr('编号在本届地图中不存在'), level: p?.level ?? s.level, at: p?.at ?? [0, 0], access: p?.access ?? [0, 0], code: e.code, entries: same.length ? same : [e], blockedDesk: false, closed: false, canAdd: false, ...(p?.noRoute ? { still: true } : {}) };
+    return { title: e.code ?? (e.name || tr('自定义标记')), sub: p ? [p.space && spaceName(s, p.space), place(p.level), e.code && s.index.get(e.code)?.booth.approx ? tr('没有摊位地图，只标到馆') : null].filter(Boolean).join(' · ') : tr('编号在本届地图中不存在'), level: p?.level ?? s.level, at: p?.at ?? [0, 0], access: p?.access ?? [0, 0], code: e.code, entries: same.length ? same : [e], blockedDesk: false, closed: false, canAdd: false, ...(p?.noRoute ? { still: true } : {}) };
   }
   if (sel.type === 'info') {
     const x = infoSpots(s).find((y) => y.key === sel.key);
@@ -66,7 +67,7 @@ function describe(s: State): Info | null {
     if (!r) return null;
     const b = r.booth, closed = !s.index.isOpenOn(b, s.day);
     return {
-      title: r.code, sub: [spaceName(s, b.space), place(b.level), b.block?.wall ? tr('壁位') : null, reading(b.block?.name)].filter(Boolean).join(' · '), level: b.level, at: r.at, access: b.access, code: r.code, blockedDesk: b.blocked, closed, canAdd: !b.blocked,
+      title: r.code, sub: [spaceName(s, b.space), place(b.level), b.approx ? tr('没有摊位地图，只标到馆') : null, b.block?.wall ? tr('壁位') : null, reading(b.block?.name)].filter(Boolean).join(' · '), level: b.level, at: r.at, access: b.access, code: r.code, blockedDesk: b.blocked, closed, canAdd: !b.blocked,
       entries: s.entries.filter((e) => e.code && s.index!.get(e.code)?.booth === b && (e.code === r.code || !r.split || e.code === b.key || e.code.endsWith('ab')) && (e.day == null || e.day === s.day)),
     };
   }
@@ -79,7 +80,6 @@ function describe(s: State): Info | null {
 
 export function PlaceCard() {
   const s = useApp((x) => x);
-  const [more, setMore] = useState(false);
   const info = describe(s), here2 = infoAt(s, s.selection);
   if (!info) return null;
   const { entries, code } = info, groups = groupInfo(here2, tr('未注明企业'));
@@ -125,14 +125,11 @@ export function PlaceCard() {
         <button type="button" className="btn primary" disabled={info.still} title={info.still ? tr('这个区域没有可靠的通行数据') : undefined} onClick={go}><Icon name="nav" size={18} />{info.stop ? tr('去这里') : tr('导航')}</button>
         {info.canAdd ? <button type="button" className="btn" onClick={() => set({ dialog: { type: 'entry', id: null, draft: code ? { code } : { spot: { level: info.level, at: info.at }, name: '' } } })}><Icon name="plus" size={18} />{isSpot ? tr('添加标记') : tr('加入清单')}</button> : null}
         <button type="button" className="btn" onClick={here}><Icon name="gps" size={18} />{tr('我在这里')}</button>
-        <IconButton icon="more" label={tr('更多操作')} active={more} onClick={() => setMore(!more)} />
+        <Menu label={tr('更多操作')} items={[
+          { label: code ? tr('复制编号') : tr('复制名称'), icon: 'copy', run: () => void copyText(info.title).then((ok) => toast(ok ? tr('已复制') : tr('无法访问剪贴板'))) },
+          { label: tr('此处不通'), icon: 'block', run: block },
+        ]}><Icon name="more" /></Menu>
       </div>
-      {more ? (
-        <div className="row">
-          <button type="button" className="btn" onClick={block}><Icon name="block" size={18} />{tr('此处不通')}</button>
-          <button type="button" className="btn" onClick={() => { void copyText(info.title).then((ok) => toast(ok ? tr('已复制') : tr('无法访问剪贴板'))); }}><Icon name="copy" size={18} />{tr('复制编号')}</button>
-        </div>
-      ) : null}
     </section>
   );
 }

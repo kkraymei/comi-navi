@@ -45,6 +45,20 @@ describe('立体模型', () => {
   });
 });
 
+describe('其他场馆的立体模型', () => {
+  it.each(['poly-pwtc', 'necc-shanghai'])('%s：每个馆上方有屋顶或楼上的馆，每层都有外形，规模适合手机', (id) => {
+    const v = read<VenuePackage>(`venues/${id}/${id}.venue.json`), e = read<EventPackage>(`events/${id === 'poly-pwtc' ? 'firefly40' : 'bw2026'}/${id === 'poly-pwtc' ? 'firefly40' : 'bw2026'}.event.json`), z = new Map(v.levels.map((l) => [l.id, l.elevation]));
+    for (const s of v.spaces.filter((x) => x.kind === 'hall')) {
+      const c: [number, number] = [s.polygon.reduce((a, p) => a + p[0], 0) / s.polygon.length, s.polygon.reduce((a, p) => a + p[1], 0) / s.polygon.length];
+      expect(v.model!.some((p) => p.z[1] > z.get(s.level)! + CUT && pointInPolygon(c, p.polygon)), s.name).toBe(true);
+    }
+    for (const l of v.levels) expect(v.model!.some((p) => p.level === l.id), l.id).toBe(true);
+    let bytes = 0;
+    for (const m of Object.values(buildMeshes(v, e, new EventIndex(e)))) { const { vertices } = m.data(); bytes += vertices.byteLength; expect(new Float32Array(vertices.slice(0, 12)).every(Number.isFinite)).toBe(true); }
+    expect(bytes).toBeLessThan(16 * 1024 * 1024);
+  });
+});
+
 describe('周边交通', () => {
   const stations = venue.pois.filter((p) => p.kind === 'station'), gate = venue.pois.find((p) => p.kind === 'entrance')!;
   it('包含附近多个车站与巴士站', () => {

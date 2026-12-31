@@ -23,4 +23,5 @@ export function defaultDepart(e: EventPackage, day: number): { sec: number; live
 }
 export const fmtMin = (sec: number): string => (sec < 60 ? tr('不到 1 分') : sec < 5400 ? tr('{0} 分', [Math.round(sec / 60)]) : tr('{0} 小时 {1} 分', [Math.floor(sec / 3600), Math.round((sec % 3600) / 60)]));
 export const fmtMeters = (m: number): string => (m < 1000 ? tr('{0} 米', [Math.round(m / 5) * 5 || Math.round(m)]) : tr('{0} 公里', [(m / 1000).toFixed(1)]));
+/** 日元与人民币都写作 ¥ */
 export const yen = (n: number): string => `¥${n.toLocaleString('ja-JP')}`;

@@ -1,5 +1,6 @@
 import { normalizeText } from './booth.ts';
 import { tr } from './i18n.ts';
+import { WEEK } from './schedule.ts';
 import type { EventIndex, ResolveIssue } from './pack.ts';
 import type { Entry, EventPackage, Priority } from './types.ts';
 
@@ -79,7 +80,7 @@ export function parseDay(s: string | undefined, event: EventPackage): number | n
   }
   const md = /(\d{1,2})\s*[/\-.月]\s*(\d{1,2})/.exec(t);
   if (md) return event.days.find((d) => Number(d.date.slice(5, 7)) === Number(md[1]) && Number(d.date.slice(8, 10)) === Number(md[2]))?.id ?? null;
-  return event.days.find((d) => t === d.weekday || t === `${d.weekday}曜` || t === `${d.weekday}曜日`)?.id ?? null;
+  return event.days.find((d) => t === d.weekday || t === `${d.weekday}曜` || t === `${d.weekday}曜日` || WEEK[/^(?:周|星期|礼拜)(.)$/.exec(t)?.[1] ?? ''] === d.weekday)?.id ?? null;
 }
 
 const num = (s: string | undefined): number | null => {
@@ -159,7 +160,7 @@ function importTable(rows: string[][], index: EventIndex, defaultDay: number | n
 /** 「新刊A ¥1000 x2」 */
 export function parseItem(s: string, id: string): NonNullable<Entry['items']>[number] {
   const t = normalizeText(s).trim();
-  const price = /[¥\\]\s*([\d,]+)|([\d,]+)\s*(?:円|日元|yen)/i.exec(t);
+  const price = /[¥\\]\s*([\d,]+)|([\d,]+)\s*(?:円|日元|元|yen)/i.exec(t);
   const qty = /[x×*]\s*(\d{1,2})(?!\d)/i.exec(t);
   const name = t.replace(price?.[0] ?? '\0', '').replace(qty?.[0] ?? '\0', '').trim();
   const item: NonNullable<Entry['items']>[number] = { id, name: name || t, qty: qty ? Number(qty[1]) : 1, status: 'todo' };
@@ -168,6 +169,9 @@ export function parseItem(s: string, id: string): NonNullable<Entry['items']>[nu
   return item;
 }
 
+/** 行首的「周六」「土曜」：后面要断开，免得把名字里的字当成日期 */
+const LINE_WEEKDAY = /^\s*((?:周|星期|礼拜)[一二三四五六日天]|[月火水木金土日]曜日?)(?=$|[\s:,、,，：])/;
+
 function importText(text: string, index: EventIndex, defaultDay: number | null): ImportResult {
   const out: ImportRow[] = [];
   const ignored: ImportResult['ignored'] = [];
@@ -175,7 +179,7 @@ function importText(text: string, index: EventIndex, defaultDay: number | null):
   text.split(/\r?\n/).forEach((raw, i) => {
     if (!raw.trim()) return;
     const s = normalizeText(raw);
-    const lineDay = parseDay(/([1-9]\s*日目|第\s*[1-9一二三四]\s*[日天]|day\s*[1-9])/i.exec(s)?.[0] ?? /(?<![\d/])\d{1,2}[/月]\d{1,2}(?![\d/])/.exec(s)?.[0], index.pack);
+    const lineDay = parseDay(/([1-9]\s*日目|第\s*[1-9一二三四]\s*[日天]|day\s*[1-9])/i.exec(s)?.[0] ?? /(?<![\d/])\d{1,2}[/月]\d{1,2}(?![\d/])/.exec(s)?.[0] ?? LINE_WEEKDAY.exec(s)?.[1], index.pack);
     const hits = index.scan(s);
     if (!hits.length) {
       const bare = index.resolve(s.trim());
@@ -189,7 +193,7 @@ function importText(text: string, index: EventIndex, defaultDay: number | null):
     for (const h of hits) {
       const res = index.resolve(h.raw, d);
       const urls = [...s.matchAll(/https?:\/\/[^\s、，)]+/g)].map((x) => x[0]);
-      const price = /[¥]\s*([\d,]+)|([\d,]+)\s*(?:円|日元|yen)/i.exec(s);
+      const price = /[¥]\s*([\d,]+)|([\d,]+)\s*(?:円|日元|元|yen)/i.exec(s);
       const time = /(?:~|〜|前|まで|截止|\b(?:by|before|until))\s*(\d{1,2}:\d{2})|(\d{1,2}:\d{2})\s*(?:前|まで|截止)/i.exec(s);
       let name = s.replace(h.raw, ' ');
       for (const o of hits) name = name.replace(o.raw, ' ');
@@ -198,6 +202,7 @@ function importText(text: string, index: EventIndex, defaultDay: number | null):
       if (time) name = name.replace(time[0], ' ');
       const tags = [...name.matchAll(/#([^\s#]+)/g)].map((x) => x[1]!);
       const stars = /[★⭐]+|(?<![\w])P[1-4](?![\w])|必去|必买|想去|顺路|备选/.exec(name);
+      if (lineDay != null) name = name.replace(LINE_WEEKDAY, ' ');
       name = name.replace(/#[^\s#]+/g, ' ').replace(stars?.[0] ?? '\0', ' ').replace(/[1-9]\s*日目|第\s*[1-9一二三四]\s*[日天]|\bday\s*[1-9](?!\d)|\d{1,2}[/月]\d{1,2}日?/gi, ' ')
         .replace(/[（(]\s*[火水木金土日月]\s*[）)]/g, ' ').replace(/^[\s\-–—:：,、|/]+|[\s\-–—:：,、|/]+$/g, '').replace(/\s+/g, ' ');
       const draft: Partial<Entry> = { name, priority: parsePriority(stars?.[0]) ?? 2, tags, links: urls.map((url) => ({ url })) };

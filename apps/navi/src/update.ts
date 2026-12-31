@@ -1,4 +1,4 @@
-import { tr, compareVersions, tn, newerPacks, parsePackIndex, parseRelease, type PackListing, type ReleaseInfo, type VenuePackage } from '@cmmap/core';
+import { tr, compareVersions, newerPacks, packName, parsePackIndex, parseRelease, type PackListing, type ReleaseInfo, type VenuePackage } from '@cmmap/core';
 import { getKv, setKv } from './db.ts';
 import { importPack } from './packs.ts';
 import { get, openEvent, refreshPacks, set, toast } from './store.ts';
@@ -62,7 +62,7 @@ export async function autoCheck(): Promise<void> {
   if (!get().settings.autoUpdate || !navigator.onLine) return;
   if (Date.now() - ((await getKv<number>('updateCheckedAt')) ?? 0) < DAY) return;
   const u = await checkUpdate();
-  const what = u.release ? `CMMap ${u.release.version}` : u.packs?.[0] && tn(u.packs[0].name);
+  const what = u.release ? `CMMap ${u.release.version}` : u.packs?.[0] && packName(u.packs[0]);
   if (!what || (await getKv<string>('updateNotified')) === what) return;
   await setKv('updateNotified', what);
   toast(tr('有更新：{0}', [what]), { label: tr('查看'), run: () => set({ tab: 'more', selection: null }) });
@@ -89,7 +89,7 @@ export async function installPack(p: PackListing): Promise<void> {
     const cur = get().event;
     if (cur && (p.type === 'event' ? cur.id === p.id : cur.venue.id === p.id)) await openEvent(cur.id);
     set({ update: { ...get().update, packs: (get().update.packs ?? []).filter((x) => x.type !== p.type || x.id !== p.id) } });
-    toast(p.type === 'event' && cur?.id !== p.id ? tr('已下载 {0}', [tn(p.name)]) : tr('{0} 已更新', [tn(p.name)]), p.type === 'event' && cur?.id !== p.id ? { label: tr('切换'), run: () => void openEvent(p.id).catch((e: Error) => toast(e.message)) } : undefined);
+    toast(p.type === 'event' && cur?.id !== p.id ? tr('已下载 {0}', [packName(p)]) : tr('{0} 已更新', [packName(p)]), p.type === 'event' && cur?.id !== p.id ? { label: tr('切换'), run: () => void openEvent(p.id).catch((e: Error) => toast(e.message)) } : undefined);
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e));
   } finally {

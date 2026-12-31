@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
+import type { EventPackage } from '@cmmap/core';
 import { ROOT } from './paths.ts';
 
 const args = process.argv.slice(2), win = process.platform === 'win32', exe = win ? '.exe' : '';
@@ -58,8 +59,10 @@ run('编译并签名', win ? '.\\gradlew.bat' : './gradlew', [debug ? 'assembleD
 const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version as string;
 const kind = debug ? 'debug' : 'release', from = path.join(android, 'app', 'build', 'outputs', 'apk', kind, `app-${kind}.apk`);
 const outDir = path.join(ROOT, 'release'), out = path.join(outDir, `CMMap-${version}${debug ? '-debug' : ''}.apk`);
-// 安装包里只能有自制的示例展会；由官方 PDF 生成的地图和 PDF 本身都不分发
-const packed = Object.keys(unzipSync(fs.readFileSync(from), { filter: (f) => f.name.startsWith('assets/') })), extra = packed.filter((f) => /\.pdf$/i.test(f) || (/\.event\.json$/.test(f) && !f.endsWith('/demo.event.json')));
+// 带摊位的展会包只能是自制的示例；由官方 PDF 生成的地图和 PDF 本身都不分发
+const bare = (b: Uint8Array) => { const e = JSON.parse(Buffer.from(b).toString('utf8')) as EventPackage; return !!e.numbering.halls?.length && ![e.desks.no, e.corporate, e.blocks, e.structures, e.zones].some((x) => x.length); };
+const files = unzipSync(fs.readFileSync(from), { filter: (f) => f.name.startsWith('assets/') });
+const packed = Object.keys(files), extra = packed.filter((f) => /\.pdf$/i.test(f) || (/\.event\.json$/.test(f) && !f.endsWith('/demo.event.json') && !bare(files[f]!)));
 if (extra.length || !packed.some((f) => f.endsWith('/demo.event.json'))) die(`安装包的地图数据不符合分发要求：${extra.join('、') || '缺少示例展会'}`);
 fs.mkdirSync(outDir, { recursive: true }); fs.copyFileSync(from, out);
 

@@ -4,7 +4,7 @@ import { putImage } from '../db.ts';
 import { decode, guessEncoding, type Encoding } from '../encoding.ts';
 import { restoreInfo } from '../info.ts';
 import { isPending } from '../packs.ts';
-import { followEvent, newEntry, saveEntries, set, toast, useApp } from '../store.ts';
+import { codeExample, followEvent, hallOnly, newEntry, saveEntries, set, toast, useApp } from '../store.ts';
 import { Icon, Modal, PriorityBadge, Segmented } from '../ui.tsx';
 import { EncodingSelect } from './InfoDialogs.tsx';
 
@@ -95,7 +95,7 @@ export function ImportDialog({ initial = '', initialBytes }: { initial?: string 
             <input type="checkbox" aria-label={tr('导入 {0}', [code ?? r.raw])} disabled={!code} checked={!!code && !off.has(i)} onChange={() => { const n = new Set(off); if (!n.delete(i)) n.add(i); setOff(n); }} />
             <div className="grow">
               {code ? <p><PriorityBadge p={r.draft.priority ?? 2} /> <b className="code">{code}</b> {r.draft.name}{r.draft.budget ? ` ¥${r.draft.budget}` : ''}{r.draft.deadline ? tr(' · {0} 前', [r.draft.deadline]) : ''}<small> {tn(s.event!.days.find((d) => d.id === r.day)?.label ?? '不限日期')} · {tr(PRIORITY_LABEL[r.draft.priority ?? 2])}</small></p>
-                : <p><b>{tr('第 {0} 行', [r.line])}</b> {r.raw.slice(0, 80)}<br /><em className="error">{r.issue?.type === 'ambiguous' ? tr('多个地区都有这个块，请选择') : r.issue?.type === 'unknown-number' ? tr('该块没有这个编号') : tr('本届地图中没有这个块')}</em></p>}
+                : <p><b>{tr('第 {0} 行', [r.line])}</b> {r.raw.slice(0, 80)}<br /><em className="error">{r.issue?.type === 'ambiguous' ? tr('多个地区都有这个块，请选择') : hallOnly(s.event!) ? tr('认不出是哪个馆，请写上馆号') : r.issue?.type === 'unknown-number' ? tr('该块没有这个编号') : tr('本届地图中没有这个块')}</em></p>}
               {!r.code && sug.length ? <div className="chips">{sug.filter((x) => s.index!.get(x)).slice(0, 6).map((x) => <button key={x} type="button" className="chip" aria-pressed={fix[i] === x} onClick={() => setFix({ ...fix, [i]: x })}>{x}</button>)}</div> : null}
               {r.warnings.filter((w) => w !== tr('未注明 a / b')).map((w) => <em key={w} className="warn-inline">{w}</em>)}
             </div>
@@ -107,7 +107,7 @@ export function ImportDialog({ initial = '', initialBytes }: { initial?: string 
   return (
     <Modal title={tr('批量导入')} onClose={close} wide footer={<><span className="grow">{result ? [tr('识别 {0} 条', [rows.length]), bad ? tr('{0} 条需要处理', [bad]) : null, result.ignored.length ? tr('忽略 {0} 行', [result.ignored.length]) : null].filter(Boolean).join(tr('，')) : ''}</span><button type="button" className="btn primary" disabled={!use.length || settled !== text} onClick={() => void submit()}>{tr('导入 {0}', [use.length || ''])}</button></>}>
       <div className="form">
-        <textarea id="import-text" rows={7} aria-label={tr('要导入的文字')} placeholder={tr('每行一个，编号写法随意：\n東ア-14a 某社团 ¥1500 ★★★ #新刊\n2日目 西め03b 13:00前\n企業1111 立牌')} value={text} onChange={(e) => { const c = findShareCode(e.target.value); if (c && openShareCode(c)) return; const v = e.target.value; setText(v); setSrc(null); setFix({}); setOff(new Set()); if (/^\s*\{[^]*"cmmap\.import"/.test(v) || /^\ufeff?"?format"?[,\t]/.test(v) || isInfoTable(v)) void routeText(v, tr('粘贴的内容')).catch(() => undefined); }} />
+        <textarea id="import-text" rows={7} aria-label={tr('要导入的文字')} placeholder={hallOnly(s.event!) ? tr('每行一个，编号写上馆号：\n{0}A01 某摊位 ¥80 ★★★ #徽章', [s.event!.numbering.halls![0]!.label]) : tr('每行一个，编号写法随意：\n東ア-14a 某社团 ¥1500 ★★★ #新刊\n2日目 西め03b 13:00前\n企業1111 立牌')} value={text} onChange={(e) => { const c = findShareCode(e.target.value); if (c && openShareCode(c)) return; const v = e.target.value; setText(v); setSrc(null); setFix({}); setOff(new Set()); if (/^\s*\{[^]*"cmmap\.import"/.test(v) || /^\ufeff?"?format"?[,\t]/.test(v) || isInfoTable(v)) void routeText(v, tr('粘贴的内容')).catch(() => undefined); }} />
         {src ? <EncodingSelect value={src.encoding} onChange={(encoding) => { setSrc({ ...src, encoding }); setText(decode(src.bytes, encoding)); setFix({}); setOff(new Set()); }} /> : null}
         {looksLikePresence(settled) ? <button type="button" className="notice" onClick={() => set({ dialog: { type: 'coser', text } })}><Icon name="clock" size={18} />{tr('看起来是 Coser 的行程。点此识别名字和在场时间')}</button> : null}
         <div className="row">
@@ -116,7 +116,7 @@ export function ImportDialog({ initial = '', initialBytes }: { initial?: string 
           <label className="inline"><span>{tr('没写日期的算作')}</span> <select value={day ?? 0} onChange={(e) => setDay(Number(e.target.value) || null)}>{s.event!.days.map((d) => <option key={d.id} value={d.id}>{tn(d.label)}</option>)}<option value={0}>{tr('不限')}</option></select></label>
         </div>
         <p className="hint">{tr('支持自由文字、带表头的 CSV / TSV、社团目录网站导出的 CSV、CMMap 清单文件、活动资料文件和分享链接。')}</p>
-        {isPending(s.event!) ? <p className="warn">{tr('这场展会还没有地图，无法核对编号。')}<button type="button" className="link" onClick={() => set({ dialog: { type: 'build', id: s.event!.id } })}>{tr('先生成地图')}</button></p> : null}
+        {hallOnly(s.event!) ? <p className="hint">{tr('这场展会没有公开的摊位图。编号写上馆号就能标到馆，例如 {0}。', [codeExample(s.event!)])}</p> : isPending(s.event!) ? <p className="warn">{tr('这场展会还没有地图，无法核对编号。')}<button type="button" className="link" onClick={() => set({ dialog: { type: 'build', id: s.event!.id } })}>{tr('先生成地图')}</button></p> : null}
         {rows.length ? list : result ? <p className="hint">{tr('没有找到摊位编号。')}</p> : null}
       </div>
     </Modal>
@@ -148,7 +148,7 @@ export function MergeDialog({ title, entries, images, info = [] }: { title: stri
       <div className="form">
         <h3>{title}</h3>
         <p>{[tr('共 {0} 条', [entries.length]), tr('新增 {0} 条', [p.added.length]), p.conflicts.length ? tr('与现有清单重复 {0} 条', [p.conflicts.length]) : null, images.size ? tr('图片 {0} 张', [images.size]) : null].filter(Boolean).join(tr('，'))}</p>
-        {isPending(s.event!) ? <p className="warn">{tr('这场展会还没有地图。清单可以先导入，生成地图后就会显示位置。')}</p> : bad ? <p className="warn">{tr('其中 {0} 条的编号在当前展会地图中不存在，导入后需要手动修正。', [bad])}</p> : null}
+        {isPending(s.event!) && !hallOnly(s.event!) ? <p className="warn">{tr('这场展会还没有地图。清单可以先导入，生成地图后就会显示位置。')}</p> : bad ? <p className="warn">{tr('其中 {0} 条的编号在当前展会地图中不存在，导入后需要手动修正。', [bad])}</p> : null}
         {info.length ? <p className="hint">{tr('附带 {0} 份活动资料，会一起写入。', [info.length])}</p> : null}
         {p.conflicts.length ? <div className="field"><span>{tr('重复的条目')}</span><Segmented<MergeMode> label={tr('重复处理')} value={mode} onChange={setMode} options={[{ value: 'keep', label: tr('保留我的') }, { value: 'overwrite', label: tr('用新的覆盖') }, { value: 'both', label: tr('两条都留') }]} /></div> : null}
         {mode === 'overwrite' ? <p className="hint">{tr('覆盖时保留你已标记的访问状态。')}</p> : null}

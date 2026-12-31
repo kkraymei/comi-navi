@@ -1,5 +1,5 @@
 import {
-  bbox, centroid, dist, EDGE_KINDS, pointInPolygon, rectCorners, DESK_BLOCKED,
+  bbox, centroid, dist, EDGE_KINDS, projectToSegment, pointInPolygon, rectCorners, DESK_BLOCKED,
   type AccessCondition, type CorporateBooth, type Format, type EventBlock, type EventDay, type EventPackage, type EventZone, type LevelId, type LocalizedName,
   type NetworkData, type Poi, type PoiKind, type SourceRef, type Vec2, type VenuePackage,
 } from '@cmmap/core';
@@ -28,6 +28,11 @@ export interface MapProject {
     closedPortals: string[];
     conditions: AccessCondition[];
     /** 入场口。场馆包里已有的地点写 poi，其余写位置，会同时生成地点 */
+    currency?: string;
+    /** 没有官方图面、只能标到馆的展会引用的公开资料 */
+    references?: SourceRef[];
+    /** 编号里的馆号 → 馆。写了它又没有图幅时，展会只标到馆 */
+    halls?: { hall: string; label: string; space: string }[];
     access?: { entrances: { poi?: string; name: string; note?: string; level?: LevelId; at?: Vec2 }[]; recommended?: string; note?: string; car?: string; source?: SourceRef };
     i18n?: NonNullable<EventPackage['i18n']>;
     notes: string[];
@@ -332,6 +337,26 @@ const cm = (v: number) => Math.round(v * 100);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const rv = (p: Vec2): Vec2 => [r2(p[0]), r2(p[1])];
 
+/**
+ * 没有平面图的展会：每个馆只画一条贯穿的示意通道，各个门接到它上面。
+ * 用来估算走到馆里的时间和指路，不代表现场的过道。
+ */
+function hallSpine(venue: VenuePackage, id: string, network: NetworkData): { at: Vec2; access: Vec2 } {
+  const s = venue.spaces.find((x) => x.id === id);
+  if (!s) throw new Error(`场馆里没有空间 ${id}`);
+  const [x0, y0, x1, y1] = bbox(s.polygon), c = rv(centroid(s.polygon)), li = network.levels.indexOf(s.level), wide = x1 - x0 >= y1 - y0;
+  const from: Vec2 = wide ? [x0 + (x1 - x0) * 0.12, c[1]] : [c[0], y0 + (y1 - y0) * 0.12], to: Vec2 = wide ? [x1 - (x1 - x0) * 0.12, c[1]] : [c[0], y1 - (y1 - y0) * 0.12];
+  const node = (p: Vec2) => network.nodes.push([r2(p[0]), r2(p[1]), li]) - 1, aisle = EDGE_KINDS.indexOf('aisle');
+  const edge = (p: Vec2) => Math.min(...s.polygon.map((a, i) => projectToSegment(p, a, s.polygon[(i + 1) % s.polygon.length]!).dist));
+  const doors = Object.entries(venue.network.portals).flatMap(([key, n]) => { const [x, y, l] = venue.network.nodes[n]!; return venue.network.levels[l] === s.level && edge([x, y]) < 1.5 && key.startsWith(`${id}.`) ? [{ key, at: [x, y] as Vec2, on: projectToSegment([x, y], from, to) }] : []; });
+  if (!doors.length) throw new Error(`${id} 没有出入口`);
+  const line = [{ t: 0, p: from }, { t: projectToSegment(c, from, to).t, p: c }, { t: 1, p: to }, ...doors.map((d) => ({ t: d.on.t, p: d.on.point }))].sort((a, b) => a.t - b.t).map((q) => ({ ...q, n: node(q.p) }));
+  for (let i = 1; i < line.length; i++) network.edges.push([line[i - 1]!.n, line[i]!.n, aisle, 0]);
+  for (const d of doors) { const n = network.portals[d.key] = node(d.at); network.edges.push([n, line.find((q) => q.p === d.on.point)!.n, aisle, 0]); }
+  // 标记放在馆名上方，免得压住字
+  return { at: [c[0], r2(c[1] + Math.min(20, (y1 - y0) / 4))], access: c };
+}
+
 export function buildEvent(project: MapProject, frames: BuiltFrame[], venue: VenuePackage): EventPackage {
   const ev = project.event;
   const spaces = [...new Set(frames.flatMap((f) => f.frame.spaces.map((s) => s.space)))];
@@ -373,6 +398,9 @@ export function buildEvent(project: MapProject, frames: BuiltFrame[], venue: Ven
     for (const z of fr.zones ?? []) zones.push({ id: z.id, name: z.name, kind: z.kind, level: fr.level, polygon: z.polygon.map(T) });
     (fr.pois ?? []).forEach((p, i) => pois.push({ id: `${fr.id}-${p.kind}-${i}`, kind: p.kind, name: p.name, level: fr.level, at: T(p.at) }));
   }
+  const halls = frames.length ? undefined : ev.halls?.map((h) => ({ ...h, level: venue.spaces.find((s) => s.id === h.space)?.level ?? '', ...hallSpine(venue, h.space, network) }));
+  // 其他馆没有编号，也给一段示意路线，馆内的卫生间才走得到
+  if (halls) for (const x of venue.spaces) if (x.kind === 'hall' && !halls.some((h) => h.space === x.id) && Object.keys(venue.network.portals).some((k) => k.startsWith(`${x.id}.`))) hallSpine(venue, x.id, network);
   const access = ev.access && {
     entrances: ev.access.entrances.map(({ poi, name, note, level, at }, i) => {
       if (!poi) pois.push({ id: `gate-${i}`, kind: 'entrance', name, level: level!, at: at! });
@@ -381,10 +409,10 @@ export function buildEvent(project: MapProject, frames: BuiltFrame[], venue: Ven
     ...(ev.access.recommended ? { recommended: ev.access.recommended } : {}), ...(ev.access.note ? { note: ev.access.note } : {}), ...(ev.access.car ? { car: ev.access.car } : {}),
   };
   return {
-    format: 'cmmap.event', schema: 1, id: ev.id, version: ev.version, name: ev.name, ...(ev.sample ? { sample: true } : {}), venue: ev.venue, timezone: ev.timezone, days: ev.days, numbering: ev.numbering,
+    format: 'cmmap.event', schema: 1, id: ev.id, version: ev.version, name: ev.name, ...(ev.sample ? { sample: true } : {}), venue: ev.venue, timezone: ev.timezone, days: ev.days, numbering: halls ? { ...ev.numbering, halls } : ev.numbering, ...(ev.currency ? { currency: ev.currency } : {}),
     usage: ev.usage, spaces, spaceLevels, blocks, desks, corporate, structures, zones, pois, network, closedPortals: ev.closedPortals, ...(access ? { access } : {}), ...(ev.i18n ? { i18n: ev.i18n } : {}), conditions: ev.conditions,
     quality: { desks: desks.no.length, corporate: corporate.length, notes: ev.notes },
-    sources: [...project.sources.map(({ id: _id, file: _file, ...s }) => s), ...(ev.access?.source ? [ev.access.source] : [])],
+    sources: [...project.sources.map(({ id: _id, file: _file, ...s }) => s), ...(ev.references ?? []), ...(ev.access?.source ? [ev.access.source] : [])],
   };
 }
 

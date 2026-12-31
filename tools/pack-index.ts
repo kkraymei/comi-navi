@@ -15,7 +15,7 @@ export function listPacks(flat = false): (PackListing & { path: string })[] {
   return [...walk(VENUE_DIR).filter((f) => f.endsWith('.venue.json')), ...walk(EVENT_DIR).filter((f) => f.endsWith('.event.json')), ...walk(RECIPE_DIR).filter((f) => f.endsWith('.project.json'))].sort().map((f) => {
     const buf = fs.readFileSync(f), x = JSON.parse(buf.toString('utf8')), type = f.endsWith('.venue.json') ? 'venue' as const : f.endsWith('.event.json') ? 'event' as const : 'recipe' as const, p = type === 'recipe' ? x.event : x;
     return {
-      type, id: p.id, version: p.version, name: p.name.zh ?? p.name.ja, ...(type !== 'venue' ? { venue: p.venue.id as string } : {}),
+      type, id: p.id, version: p.version, name: p.name.zh ?? p.name.ja, ...(p.name.en ? { nameEn: p.name.en as string } : {}), ...(type !== 'venue' ? { venue: p.venue.id as string } : {}),
       file: flat ? path.basename(f) : path.relative(PACKS_DIR, f).replaceAll('\\', '/'), size: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), path: f,
     };
   });
