@@ -4,6 +4,7 @@ import { tr,
 } from '@cmmap/core';
 import * as db from './db.ts';
 import { mapRef } from './map/controller.ts';
+import { isPending } from './packs.ts';
 import { allPois, anchorFor, get, levelName, placeOf, routeOptions, set, setPosition, spaceName, toast, updateEntry, type Leg, type NavState, type PlaceRef, type PlanState, type State } from './store.ts';
 import { defaultDepart, eventNow, fmtMin, toHHMM, toSec } from './time.ts';
 
@@ -77,7 +78,7 @@ export async function computePlan(opts: { keepNext?: boolean; silent?: boolean }
   if (!start) { toast(tr('找不到起点，请先设置当前位置')); return null; }
   const a0 = anchorFor(s, start.level, start.at), a1 = end ? anchorFor(s, end.level, end.at) : null;
   if (!a0) { toast(tr('起点附近没有可走的通道')); return null; }
-  if (!stops.length) { set({ plan: null, nav: s.nav?.target.kind === 'stop' ? null : s.nav }); if (!opts.silent) toast(excluded.length ? tr('没有可规划的摊位：编号无效或当天不设摊') : tr('当天没有未访问的摊位')); return null; }
+  if (!stops.length) { set({ plan: null, nav: s.nav?.target.kind === 'stop' ? null : s.nav }); if (!opts.silent) toast(isPending(event) ? tr('这场展会还没有地图。') : excluded.length ? tr('没有可规划的摊位：编号无效或当天不设摊') : tr('当天没有未访问的摊位')); return null; }
 
   const now = defaultDepart(event, day);
   // 已经在路上时一律按现在的时间算

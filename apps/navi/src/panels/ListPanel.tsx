@@ -5,6 +5,7 @@ import {
 } from '@cmmap/core';
 import { mapRef } from '../map/controller.ts';
 import { deleteEntries, pickSpot, placeOf, saveEntries, set, spaceName, updateEntry, useApp } from '../store.ts';
+import { isPending } from '../packs.ts';
 import { yen } from '../time.ts';
 import { Chip, Icon, IconButton, PriorityBadge, PRIORITY_VAR } from '../ui.tsx';
 
@@ -96,7 +97,7 @@ export function ListPanel() {
                 <PriorityBadge p={e.priority} done={dn} />
                 <span className="grow">
                   <span className="line1"><b className="code">{e.code ?? tr('标记')}</b><span className="name">{e.name}</span></span>
-                  <span className="line2">{[p ? (p.space ? spaceName(s, p.space) : tr('自定义 · {0}', [p.level])) : tr('编号无效'), e.day == null ? tr('不限日期') : null, e.deadline ? tr('{0} 前', [e.deadline]) : null, e.items.length ? tr('{0}/{1} 件', [e.items.filter((i) => i.status === 'bought').length, e.items.length]) : null, plannedCost(e) ? yen(plannedCost(e)) : null, e.images.length ? tr('{0} 图', [e.images.length]) : null, dn ? tr(STATUS_LABEL[e.status]) : null].filter(Boolean).join(' · ')}</span>
+                  <span className="line2">{[p ? (p.space ? spaceName(s, p.space) : tr('自定义 · {0}', [p.level])) : isPending(s.event!) ? tr('还没有地图') : tr('编号无效'), e.day == null ? tr('不限日期') : null, e.deadline ? tr('{0} 前', [e.deadline]) : null, e.items.length ? tr('{0}/{1} 件', [e.items.filter((i) => i.status === 'bought').length, e.items.length]) : null, plannedCost(e) ? yen(plannedCost(e)) : null, e.images.length ? tr('{0} 图', [e.images.length]) : null, dn ? tr(STATUS_LABEL[e.status]) : null].filter(Boolean).join(' · ')}</span>
                 </span>
               </button>
               {!picked ? <IconButton icon="check" label={dn ? tr('改回未访问') : tr('标为已购入')} active={dn} className="tick-btn" onClick={() => void updateEntry(e.id, { status: dn ? 'todo' : 'bought' })} /> : null}

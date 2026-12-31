@@ -92,7 +92,7 @@ addEnglish({
   '软件许可': 'Software license',
   'CMMap 自己编写的代码与内容以 MIT 许可发布；地图数据、第三方组件与第三方名称不在其内，各依自己的许可。': 'Code and content written for CMMap are released under the MIT license. Map data, third-party components and third-party names are not covered and keep their own terms.',
   '示例展会，内容均为虚构': 'Sample event, entirely fictional',
-  '{0}：还没有地图': '{0}: no map yet',
+  '{0}：还没有地图': '{0}: no map yet', '还没有地图': 'No map yet',
   '导入官方 PDF': 'Import official PDF',
   '已切换到「{0}」': 'Switched to “{0}”',
   '这场展会还没有地图。清单可以先导入，生成地图后就会显示位置。': 'This event has no map yet. You can import the list now, and booths will appear once the map is made.',

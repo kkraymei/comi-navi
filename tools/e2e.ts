@@ -474,6 +474,7 @@ async function pdf(browser: Browser): Promise<void> {
     await shot(q, 'pending');
     await q.locator('.tabs button', { hasText: '清单' }).click();
     await until(async () => /旧版清单/.test(await q.locator('.sheet').innerText()), '旧清单没有显示');
+    assert(!/编号无效/.test(await q.locator('.sheet').innerText()), '只是没有地图，不该说编号无效');
     await q.locator('.sheet').getByRole('button', { name: '添加', exact: true }).click();
     await modal.locator('#f-code').fill('西め03b'); await modal.getByLabel('名称', { exact: true }).fill('先记下');
     await modal.getByRole('button', { name: '保存' }).click(); await modal.waitFor({ state: 'detached' });
