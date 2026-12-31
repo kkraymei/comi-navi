@@ -128,6 +128,9 @@ export interface ModelPart {
 /** 会场周边对公众开放的停车场。单独成表，不认识它的旧版本应用会直接忽略 */
 export interface ParkingLot { id: string; name: string; level: LevelId; at: Vec2; /** 车位数 */ capacity?: number; note?: string }
 
+/** 可观察范围：以场馆为中心的圆。平面图看不到圆外；立体视图在圆外 surround 米内显示低精度远景 */
+export interface Extent { center: Vec2; radius: number; surround: number }
+
 export interface VenuePackage {
   format: Format<'venue'>;
   schema: 1;
@@ -139,9 +142,13 @@ export interface VenuePackage {
   /** 默认视图：官方配置图朝向 */
   view: { center: Vec2; zoom: number; bearing: number };
   bounds: [Vec2, Vec2];
+  /** 没有时以 bounds 的矩形为范围 */
+  extent?: Extent;
   spaces: Space[];
   pois: Poi[];
   basemap: BasemapFeature[];
+  /** 圆外的低精度建筑与干道，只用于立体视图 */
+  far?: BasemapFeature[];
   network: NetworkData;
   conditions: AccessCondition[];
   sources: SourceRef[];

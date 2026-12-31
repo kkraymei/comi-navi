@@ -6,15 +6,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   bbox, dist, EDGE_KINDS, EDGE_ONEWAY, GeoFrame, pointInPolygon, polygonArea, simplify, validateVenue,
-  type AccessCondition, type BasemapFeature, type EdgeKind, type Level, type LocalizedName, type ModelPart, type Poi, type SourceRef, type Space, type Vec2, type ParkingLot, type VenuePackage,
+  type AccessCondition, type BasemapFeature, type EdgeKind, type Extent, type Level, type LocalizedName, type ModelPart, type Poi, type SourceRef, type Space, type Vec2, type ParkingLot, type VenuePackage,
 } from '@cmmap/core';
+import { clipLine, clipPolygon, join, keyhole, landFrom, within, type Circle } from './coast.ts';
 import { ROOT } from './paths.ts';
 
 type N3 = [number, number, string];
 interface EdgeSrc { path: string[]; kind: EdgeKind; name?: string; oneway?: boolean; cond?: string }
 interface VenueSource {
   id: string; version: string; name: LocalizedName; georef: { origin: Vec2; bearing: number }; levels: Level[];
-  view: { center: Vec2; zoom: number }; bounds: [Vec2, Vec2]; core: [Vec2, Vec2]; conditions: AccessCondition[];
+  view: { center: Vec2; zoom: number }; extent: Extent; core: [Vec2, Vec2]; conditions: AccessCondition[];
   spaces: (Omit<Space, 'polygon'> & { polygon?: Vec2[]; osm?: number })[];
   network: { nodes: Record<string, N3>; portals: Record<string, N3>; edges: EdgeSrc[]; attach: string[] };
   pois: Omit<Poi, 'id'>[];
@@ -25,14 +26,16 @@ interface VenueSource {
   model: (Omit<ModelPart, 'polygon' | 'top'> & { osm?: number; space?: string; box?: [number, number, number, number]; polygon?: Vec2[]; topOsm?: number; note?: string })[];
   i18n: Record<'zh' | 'en', Record<string, string>>;
 }
-interface Osm { timestamp: string; nodes: Record<string, Vec2>; ways: { id: number; tags: Record<string, string>; nodes: number[] }[]; pois: { id: number; at: Vec2; tags: Record<string, string>; railway?: string; routes?: string[] }[] }
+interface OsmWay { id: number; tags: Record<string, string>; nodes: number[] }
+interface Osm { timestamp: string; nodes: Record<string, Vec2>; ways: OsmWay[]; far: OsmWay[]; /** 水面关系的成员：[路径, 是否为洞] */ water: { id: number; members: [number, number][] }[]; pois: { id: number; at: Vec2; tags: Record<string, string>; railway?: string; routes?: string[] }[] }
 
 const id = process.argv[2] ?? 'tokyo-big-sight';
 const dir = path.join(ROOT, 'packs/venues', id);
 const src = JSON.parse(fs.readFileSync(path.join(dir, 'venue.source.json'), 'utf8')) as VenueSource;
 const osm = JSON.parse(fs.readFileSync(path.join(dir, src.osm.file), 'utf8')) as Osm;
 const geo = new GeoFrame(src.georef);
-const [[X0, Y0], [X1, Y1]] = src.bounds;
+/** 可观察范围，以及连同远景在内的更大的圆 */
+const view: Circle = src.extent, wide: Circle = { center: view.center, radius: view.radius + src.extent.surround };
 const [[CX0, CY0], [CX1, CY1]] = src.core;
 /** 会场本体一带。这里的高架平台、天桥由人工路网描述；更远处的天桥直接并入地面步行网 */
 const inCore = (p: Vec2) => p[0] >= CX0 && p[0] <= CX1 && p[1] >= CY0 && p[1] <= CY1;
@@ -49,43 +52,6 @@ const local = (n: number): Vec2 => geo.toLocal(osm.nodes[n]!);
 const wayById = new Map(osm.ways.map((w) => [w.id, w]));
 const ring = (nodes: number[]): Vec2[] => { const pts = nodes.map(local); if (nodes.length > 3 && nodes[0] === nodes.at(-1)) pts.pop(); return pts; };
 
-/** Sutherland–Hodgman：把多边形裁到场馆范围（可外扩 m 米） */
-function clipPolygon(poly: Vec2[], m = 0): Vec2[] {
-  const [X0, Y0, X1, Y1] = [src.bounds[0][0] - m, src.bounds[0][1] - m, src.bounds[1][0] + m, src.bounds[1][1] + m];
-  const sides: [(p: Vec2) => boolean, (a: Vec2, b: Vec2) => Vec2][] = [
-    [(p) => p[0] >= X0, (a, b) => [X0, a[1] + ((X0 - a[0]) / (b[0] - a[0])) * (b[1] - a[1])]], [(p) => p[0] <= X1, (a, b) => [X1, a[1] + ((X1 - a[0]) / (b[0] - a[0])) * (b[1] - a[1])]],
-    [(p) => p[1] >= Y0, (a, b) => [a[0] + ((Y0 - a[1]) / (b[1] - a[1])) * (b[0] - a[0]), Y0]], [(p) => p[1] <= Y1, (a, b) => [a[0] + ((Y1 - a[1]) / (b[1] - a[1])) * (b[0] - a[0]), Y1]],
-  ];
-  let out = poly;
-  for (const [ins, cut] of sides) {
-    const next: Vec2[] = [];
-    out.forEach((a, i) => { const b = out[(i + 1) % out.length]!; if (ins(a)) next.push(a); if (ins(a) !== ins(b)) next.push(cut(a, b)); });
-    out = next;
-  }
-  return out;
-}
-/** 折线裁剪，可能断成多段 */
-function clipLine(pts: Vec2[]): Vec2[][] {
-  const out: Vec2[][] = [];
-  let cur: Vec2[] = [];
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i]!, b = pts[i + 1]!;
-    let t0 = 0, t1 = 1, ok = true;
-    for (const [p, q] of [[a[0] - b[0], a[0] - X0], [b[0] - a[0], X1 - a[0]], [a[1] - b[1], a[1] - Y0], [b[1] - a[1], Y1 - a[1]]] as [number, number][]) {
-      if (p === 0) { if (q < 0) ok = false; continue; }
-      const r = q / p;
-      if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r);
-    }
-    if (!ok || t0 >= t1) { if (cur.length > 1) out.push(cur); cur = []; continue; }
-    const at = (t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    if (!cur.length || t0 > 0) { if (cur.length > 1) out.push(cur); cur = [at(t0)]; }
-    cur.push(at(t1));
-    if (t1 < 1) { out.push(cur); cur = []; }
-  }
-  if (cur.length > 1) out.push(cur);
-  return out;
-}
-
 // ── 空间 ──
 const spaces: Space[] = src.spaces.map(({ osm: way, polygon, ...s }) => {
   const poly = polygon ?? (way && wayById.has(way) ? ring(wayById.get(way)!.nodes) : null);
@@ -99,21 +65,45 @@ const exclude = new Set(src.osm.buildingExclude);
 const ROAD: Record<string, number> = { motorway: 16, trunk: 14, primary: 14, primary_link: 7, secondary: 13, tertiary: 10, motorway_link: 7, trunk_link: 7, secondary_link: 7, tertiary_link: 7, unclassified: 7, residential: 7, service: 5 };
 const num = (v?: string) => (v && Number.isFinite(parseFloat(v)) ? parseFloat(v) : undefined);
 const area = (kind: BasemapFeature['kind'], pts: Vec2[], extra: Partial<BasemapFeature> = {}) => {
-  // 陆地与水面多留一圈，避免竖屏缩小时裁剪边被误认成海岸
-  const near = pts.some(inCore), c = simplify(clipPolygon(pts, kind === 'land' || kind === 'water' ? 1500 : 0), near ? 0.4 : 1.2).map(r1);
+  // 跨在圆周上的建筑保持完整，按中心归属；其余裁到圆内
+  const near = pts.some(inCore), c = simplify(kind === 'building' ? pts : clipPolygon(pts, view), near ? 0.4 : 1.2).map(r1);
   if (c.length >= 3 && Math.abs(polygonArea(c)) > (near ? 12 : 60)) basemap.push({ kind, points: c, ...extra });
 };
+const middle = (pts: Vec2[]): Vec2 => { const [x0, y0, x1, y1] = bbox(pts); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
+const heightOf = (t: Record<string, string>): number => Math.round((num(t['height']) ?? (num(t['building:levels']) ? num(t['building:levels'])! * 3.6 : t['building'] === 'roof' ? 5 : 10)) * 10) / 10;
+const far: BasemapFeature[] = [];
+const m0 = (p: Vec2): Vec2 => [Math.round(p[0]), Math.round(p[1])];
+/** 干道在圆与远景外圈之间的部分 */
+const distantRoad = (w: OsmWay) => {
+  for (const c of clipLine(w.nodes.map(local), wide)) {
+    let cur: Vec2[] = [];
+    const flush = () => { if (cur.length > 1) far.push({ kind: 'road', points: simplify(cur, 3).map(m0), width: ROAD[w.tags['highway']!]! }); cur = []; };
+    c.forEach((p, i) => { const out = !within(view, p); if (out && !cur.length && i) cur.push(c[i - 1]!); if (out || cur.length) cur.push(p); if (!out) flush(); });
+    flush();
+  }
+};
+
+// 陆地与水面铺满远景范围：平面图在圆外盖住，立体视图逐渐淡出
+const surface = (kind: 'land' | 'water', pts: Vec2[]) => { const c = simplify(clipPolygon(pts, wide), pts.some((p) => within(view, p)) ? 1 : 4).map(r1); if (c.length >= 3 && Math.abs(polygonArea(c)) > 60) basemap.push({ kind, points: c }); };
+const shores = join(osm.ways.filter((w) => w.tags['natural'] === 'coastline').map((w) => w.nodes), true);
+for (const p of landFrom(shores.map((c) => c.map(local)), shores.map((c) => c[0] === c.at(-1)), wide)) surface('land', p);
+for (const { id, members } of osm.water) {
+  const rings = (hole: 0 | 1) => join(members.filter((m) => m[1] === hole && wayById.has(m[0])).map((m) => wayById.get(m[0])!.nodes)).filter((c) => c[0] === c.at(-1)).map(ring);
+  const holes = rings(1);
+  if (!rings(0).length) console.log(`  水面 ${id} 的外环不完整，已略去`);
+  for (const o of rings(0)) surface('water', keyhole(o, holes.filter((h) => pointInPolygon(h[0]!, o))));
+}
 for (const w of osm.ways) {
   const t = w.tags, closed = w.nodes.length > 3 && w.nodes[0] === w.nodes.at(-1);
   if (closed) {
-    if (t['man_made'] === 'island') { area('land', ring(w.nodes)); continue; }
-    if (t['natural'] === 'water') { area('water', ring(w.nodes)); continue; }
+    if (t['natural'] === 'water') { surface('water', ring(w.nodes)); continue; }
     if (t['building']) {
       if (exclude.has(w.id) || t['indoor']) continue;
-      const h = num(t['height']) ?? (num(t['building:levels']) ? num(t['building:levels'])! * 3.6 : t['building'] === 'roof' ? 5 : 10);
+      const pts = ring(w.nodes), h = heightOf(t);
+      if (!within(view, middle(pts))) { if (Math.abs(polygonArea(pts)) >= 400) far.push({ kind: 'building', points: simplify(pts, 3).map(m0), height: h }); continue; }
       const m = num(t['min_height']);
       learn(t['name'], t);
-      area('building', ring(w.nodes), { height: Math.round(h * 10) / 10, ...(m ? { minHeight: m } : {}), ...(t['name'] ? { name: t['name'] } : {}) });
+      area('building', ring(w.nodes), { height: h, ...(m ? { minHeight: m } : {}), ...(t['name'] ? { name: t['name'] } : {}) });
       continue;
     }
     if (/^(park|garden|pitch)$/.test(t['leisure'] ?? '') || /^(grass|forest|flowerbed)$/.test(t['landuse'] ?? '')) { area('park', ring(w.nodes), t['name'] ? { name: t['name'] } : {}); continue; }
@@ -121,10 +111,16 @@ for (const w of osm.ways) {
     if (t['highway'] === 'pedestrian' && !t['indoor'] && !t['bridge']) { area('plaza', ring(w.nodes)); continue; }
   }
   const hw = t['highway'], underground = t['tunnel'] === 'yes' || num(t['layer'])! < 0;
-  const line = (kind: 'road' | 'path' | 'rail', width: number) => { for (const c of clipLine(w.nodes.map(local))) basemap.push({ kind, points: simplify(c, c.some(inCore) ? 0.4 : 1).map(r1), width, ...(underground && kind === 'rail' ? { underground: true as const } : {}) }); };
-  if (hw && ROAD[hw] && !underground) line('road', ROAD[hw]!);
+  const line = (kind: 'road' | 'path' | 'rail', width: number) => { for (const c of clipLine(w.nodes.map(local), view)) basemap.push({ kind, points: simplify(c, c.some(inCore) ? 0.4 : 1).map(r1), width, ...(underground && kind === 'rail' ? { underground: true as const } : {}) }); };
+  if (hw && ROAD[hw] && !underground) { line('road', ROAD[hw]!); if (/^(motorway|trunk|primary)$/.test(hw)) distantRoad(w); }
   else if (/^(light_rail|rail|subway)$/.test(t['railway'] ?? '')) line('rail', 4);
   else if (hw && /^(footway|path|pedestrian|cycleway|steps)$/.test(hw) && !t['indoor'] && (hw !== 'steps' || !w.nodes.map(local).some(inCore))) line('path', 2.5);
+}
+
+for (const w of osm.far) {
+  if (w.tags['highway']) { distantRoad(w); continue; }
+  const pts = simplify(ring(w.nodes), 3).map(m0);
+  if (pts.length >= 3) far.push({ kind: 'building', points: pts, height: heightOf(w.tags) });
 }
 
 // ── 路网：人工 ──
@@ -166,7 +162,7 @@ for (const w of walk) {
   for (let i = 1; i < w.nodes.length; i++) if (uses.get(w.nodes[i]!)! > 1) {
     const ids = w.nodes.slice(from, i + 1), pts = ids.map(local);
     from = i;
-    if (pts.some((p) => p[0] < X0 || p[0] > X1 || p[1] < Y0 || p[1] > Y1 || solid.some((s) => pointInPolygon(p, s)))) continue;
+    if (pts.some((p) => !within(view, p) || solid.some((s) => pointInPolygon(p, s)))) continue;
     segs.push({ a: ids[0]!, b: ids.at(-1)!, pts: simplify(pts, pts.some(inCore) ? 0.6 : 1.5), kind: w.tags['highway'] === 'steps' ? 'stairs' : w.tags['footway'] === 'crossing' || w.tags['highway'] === 'crossing' ? 'crossing' : 'outdoor' });
   }
 }
@@ -204,7 +200,7 @@ for (const k of src.network.attach) {
 const pois: Poi[] = src.pois.map((p, i) => ({ id: `v${i}`, ...p }));
 for (const p of osm.pois) {
   const at = r1(geo.toLocal(p.at)), t = p.tags;
-  if (at[0] < X0 || at[0] > X1 || at[1] < Y0 || at[1] > Y1) continue;
+  if (!within(view, at)) continue;
   const kind: Poi['kind'] | null = p.railway === 'station' ? 'station' : t['shop'] === 'convenience' ? 'store' : t['amenity'] === 'atm' ? 'atm' : t['amenity'] === 'toilets' ? 'toilet' : t['highway'] === 'bus_stop' ? 'bus' : null;
   if (!kind) continue;
   // OSM 的 level=1 在 Big Sight 一带指 2F；场馆外统一算地面
@@ -241,7 +237,7 @@ if (missing.length) console.log(`  没有英文名：${missing.join('、')}`);
 
 const pack: VenuePackage = {
   format: 'cmmap.venue', schema: 1, id: src.id, version: src.version, name: src.name, georef: src.georef, levels: src.levels,
-  view: { ...src.view, bearing: src.georef.bearing }, bounds: src.bounds, spaces, pois, parking, basemap,
+  view: { ...src.view, bearing: src.georef.bearing }, bounds: [[Math.floor(view.center[0] - view.radius), Math.floor(view.center[1] - view.radius)], [Math.ceil(view.center[0] + view.radius), Math.ceil(view.center[1] + view.radius)]], extent: src.extent, spaces, pois, parking, basemap, far,
   network: { levels: levelIds, nodes, edges, portals, conditions, names }, conditions: src.conditions, model, i18n,
   sources: src.sources.map((s) => (s.title === 'OpenStreetMap' ? { ...s, retrieved: osm.timestamp.slice(0, 10) } : s)), disclaimer: src.disclaimer,
 };
@@ -252,4 +248,4 @@ const out = path.join(dir, `${id}.venue.json`);
 fs.writeFileSync(out, JSON.stringify(pack));
 const kinds: Record<string, number> = {};
 for (const b of basemap) kinds[b.kind] = (kinds[b.kind] ?? 0) + 1;
-console.log(`${path.relative(ROOT, out)}：${spaces.length} 个空间，${pois.length} 个地点，路网 ${nodes.length} 点 / ${edges.length} 边，底图 ${JSON.stringify(kinds)}，${(fs.statSync(out).size / 1024).toFixed(0)} KB，范围 ${bbox(spaces.flatMap((s) => s.polygon)).map(Math.round).join(', ')}`);
+console.log(`${path.relative(ROOT, out)}：${spaces.length} 个空间，${pois.length} 个地点，路网 ${nodes.length} 点 / ${edges.length} 边，底图 ${JSON.stringify(kinds)}，远景 ${far.length}，${(fs.statSync(out).size / 1024).toFixed(0)} KB，范围 ${bbox(spaces.flatMap((s) => s.polygon)).map(Math.round).join(', ')}`);

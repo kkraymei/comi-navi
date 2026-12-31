@@ -1,5 +1,5 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibre } from 'maplibre-gl';
-import type { GeoFrame, Vec2 } from '@cmmap/core';
+import type { Extent, GeoFrame, Vec2 } from '@cmmap/core';
 import { CUT, MATS, Mesh, STRIDE, type Mat, type SceneMeshes } from './mesh.ts';
 import type { MapTheme } from './theme.ts';
 
@@ -23,6 +23,7 @@ const FRAG = `#version 300 es
 precision highp float;
 in vec3 vPos; in float vKey; in vec3 vNormal; flat in uint vMat;
 uniform vec3 uPalette[${MATS.length}]; uniform vec3 uFog, uShadow;
+uniform vec4 uExtent;
 uniform float uCut, uAlpha, uFloor, uFade, uFlip; uniform int uMode;
 out vec4 color;
 const uint WALL = ${MATS.indexOf('wall')}u, SECTION = ${MATS.indexOf('section')}u, GLASS = ${MATS.indexOf('glass')}u, METAL = ${MATS.indexOf('metal')}u, BUILDING = ${MATS.indexOf('building')}u, EDGE = ${MATS.indexOf('edge')}u, COLUMN = ${MATS.indexOf('column')}u;
@@ -31,6 +32,9 @@ float seam(float v, float gap) { float d = v / gap, w = fwidth(d); return (1.0 -
 void main() {
   if (uMode == 0 && vKey > uCut) discard;
   if (uMode == 1 && vKey <= uCut) discard;
+  // 可观察范围以外逐渐隐去；xy 圆心，z 半径，w 远景宽度
+  float off = distance(vPos.xy, uExtent.xy) - uExtent.z, seen = 1.0 - smoothstep(0.0, 1.0, off / max(uExtent.w, 1.0));
+  if (seen <= 0.004) discard;
   if (uShadow.z > 0.0) { gl_FragDepth = 0.5; color = vec4(0.0, 0.0, 0.0, uAlpha); return; }
   gl_FragDepth = gl_FragCoord.z;
   vec3 c = uPalette[vMat];
@@ -47,7 +51,7 @@ void main() {
     } else if (vMat == METAL || vMat == GLASS) c *= 1.0 - 0.09 * max(seam(vPos.x, 9.0), seam(vPos.y, 9.0));
   }
   c = mix(c, uFog, uFade * (1.0 - smoothstep(uFloor - 2.0, uFloor - 0.9, vPos.z)));
-  color = vec4(c * uAlpha, uAlpha);
+  color = vec4(c, 1.0) * uAlpha * seen;
 }`;
 const BVERT = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec2 aOffset; layout(location=2) in vec2 aUv;
@@ -95,9 +99,11 @@ export class SceneLayer implements CustomLayerInterface {
   private start = 0;
 
   private readonly theme: MapTheme;
+  private readonly extent: Extent;
 
-  constructor(geo: GeoFrame, theme: MapTheme) {
+  constructor(geo: GeoFrame, theme: MapTheme, extent: Extent) {
     this.theme = theme;
+    this.extent = extent;
     // 局部米制坐标 → 墨卡托单位坐标；场馆尺度内是仿射变换
     const merc = (p: Vec2) => { const [lng, lat] = geo.toLngLat(p); return [(lng + 180) / 360, (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2] as const; };
     const D = 500, o = merc([0, 0]), xa = merc([D, 0]), xb = merc([-D, 0]), ya = merc([0, D]), yb = merc([0, -D]);
@@ -148,7 +154,7 @@ export class SceneLayer implements CustomLayerInterface {
     if (this.atlas) { this.atlas.tex = null; this.atlas.dirty = true; }
     this.prog = program(this.gl, VERT, FRAG); this.bprog = program(this.gl, BVERT, BFRAG);
     const loc = (p: WebGLProgram, names: string[]) => Object.fromEntries(names.map((n) => [n, this.gl!.getUniformLocation(p, n)]));
-    this.u = loc(this.prog, ['uMatrix', 'uBias', 'uWide', 'uShadow', 'uPalette', 'uFog', 'uCut', 'uAlpha', 'uFloor', 'uFade', 'uFlip', 'uMode']);
+    this.u = loc(this.prog, ['uMatrix', 'uBias', 'uWide', 'uShadow', 'uPalette', 'uFog', 'uCut', 'uAlpha', 'uFloor', 'uFade', 'uFlip', 'uMode', 'uExtent']);
     this.bu = loc(this.bprog, ['uMatrix', 'uView', 'uAtlas']);
   }
   onRemove(): void {
@@ -192,6 +198,7 @@ export class SceneLayer implements CustomLayerInterface {
     gl.uniformMatrix4fv(u['uMatrix']!, false, Float32Array.from(matrix));
     gl.uniform3fv(u['uPalette']!, this.palette());
     gl.uniform3fv(u['uFog']!, rgb(this.theme.land));
+    gl.uniform4f(u['uExtent']!, ...this.extent.center, this.extent.radius, this.extent.surround);
     gl.uniform1f(u['uCut']!, cut); gl.uniform1f(u['uFloor']!, shift); gl.uniform1f(u['uFlip']!, this.flip ? 1 : 0);
     gl.uniform1f(u['uFade']!, full || shift < 1 ? 0 : 0.5);
     const set = (o: { mode?: 0 | 1 | 2; alpha?: number; bias?: number; wide?: number; shadow?: boolean }) => {
@@ -223,6 +230,7 @@ export class SceneLayer implements CustomLayerInterface {
     if (!full) draw('marks');
     set({ mode: 0, alpha: t.edge, bias: 2e-5 }); draw('venueEdges', true);
     // 周边建筑：单层视图里半透明，不挡住会场
+    if (full) { set({}); draw('far'); } else film('far', 2, 0.42);
     if (full) { set({}); draw('city'); set({ alpha: t.edge * 0.6, bias: 2e-5 }); draw('cityEdges', true); } else { film('city', 2, 0.42); set({ alpha: 0.12, bias: 2e-5 }); draw('cityEdges', true); }
     // 剖切面以上：虚化
     if (cut < OPEN - 1) { const near = 1 - 0.65 * Math.min(1, Math.max(0, (zoom - 17.4) / 1.4)); film('venue', 1, t.ghost * near); set({ mode: 1, alpha: t.ghostEdge * near, bias: 2e-5 }); draw('venueEdges', true); }

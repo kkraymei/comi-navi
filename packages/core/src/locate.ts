@@ -2,7 +2,7 @@ import { bbox, dist, pointInPolygon, type GeoFrame } from './geo.ts';
 import { tn, tr } from './i18n.ts';
 import type { EventIndex, ResolvedBooth } from './pack.ts';
 import type { NavGraph } from './graph.ts';
-import type { LevelId, UserPosition, Vec2, VenuePackage } from './types.ts';
+import type { Extent, LevelId, UserPosition, Vec2, VenuePackage } from './types.ts';
 
 export type CalibrationResult =
   | { ok: true; position: UserPosition; used: ResolvedBooth[]; ignored: ResolvedBooth[]; note?: string }
@@ -43,6 +43,19 @@ export function calibrateByBooths(text: string, index: EventIndex, graph: NavGra
 }
 const avg = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 
+/** 可观察范围。没有写明的场馆包用外接 bounds 的圆 */
+export function extentOf(venue: Pick<VenuePackage, 'bounds' | 'extent'>): Extent {
+  if (venue.extent) return venue.extent;
+  const [[x0, y0], [x1, y1]] = venue.bounds;
+  return { center: [(x0 + x1) / 2, (y0 + y1) / 2], radius: Math.hypot(x1 - x0, y1 - y0) / 2, surround: 0 };
+}
+/** 点是否在可观察范围内 */
+export function inExtent(venue: Pick<VenuePackage, 'bounds' | 'extent'>, p: Vec2): boolean {
+  if (venue.extent) return dist(p, venue.extent.center) <= venue.extent.radius;
+  const [[x0, y0], [x1, y1]] = venue.bounds;
+  return p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
+}
+
 export type GpsVerdict =
   | { usable: true; position: UserPosition }
   | { usable: false; reason: 'indoor' | 'inaccurate' | 'outside'; at: Vec2; accuracy: number; space?: string };
@@ -50,8 +63,7 @@ export type GpsVerdict =
 /** GPS 只在室外可信：落在建筑内、误差过大或离场馆太远时不更新位置，只返回原因。 */
 export function judgeGps(lngLat: Vec2, accuracy: number, venue: VenuePackage, frame: GeoFrame, groundLevel: LevelId, now = Date.now()): GpsVerdict {
   const at = frame.toLocal(lngLat);
-  const [[x0, y0], [x1, y1]] = venue.bounds;
-  if (at[0] < x0 || at[0] > x1 || at[1] < y0 || at[1] > y1) return { usable: false, reason: 'outside', at, accuracy };
+  if (!inExtent(venue, at)) return { usable: false, reason: 'outside', at, accuracy };
   const inside = venue.spaces.find((s) => (s.kind === 'hall' || s.kind === 'corridor' || s.kind === 'unavailable' || s.kind === 'room') && pointInPolygon(at, s.polygon));
   if (inside) return { usable: false, reason: 'indoor', at, accuracy, space: tn(inside.name) };
   if (accuracy > 35) return { usable: false, reason: 'inaccurate', at, accuracy };

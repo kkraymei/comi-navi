@@ -288,6 +288,24 @@ async function navi(browser: Browser): Promise<void> {
     for (const n of ['3D', '全馆', '2D', '4F', '2F', '1F']) { await p.getByRole('radio', { name: n, exact: false }).first().click(); await p.waitForTimeout(350); if (n === '3D' || n === '全馆') await shot(p, n === '3D' ? 'map-3d' : 'map-stack'); }
     assert(await p.evaluate(() => { const c = document.querySelector('canvas'); return !!c && c.width > 0; }), '地图画布丢失');
   });
+  await step(s, '可观察范围是圆：缩到最小、拖到边缘都离不开，圆外不能放点', async () => {
+    await tab('地图'); await p.getByRole('radio', { name: '2D' }).click(); await p.waitForTimeout(600);
+    const map = p.locator('.map canvas'), box = (await map.boundingBox())!, mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await p.mouse.move(mid.x, mid.y);
+    for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, 900); await p.waitForTimeout(60); }
+    await p.waitForTimeout(700); await shot(p, 'extent-2d');
+    const press = async (x: number, y: number) => { await p.mouse.click(x, y, { button: 'right' }); await p.waitForTimeout(350); return p.getByRole('button', { name: '我在这里' }).isVisible(); };
+    assert(!await press(box.x + 25, box.y + box.height - 170), '圆外也能放点');
+    assert(await press(mid.x, mid.y - 20), '圆内不能放点');
+    await p.locator('.sheet').getByRole('button', { name: '关闭', exact: true }).click();
+    // 朝一个方向一直拖，画面里始终还有地图
+    for (let i = 0; i < 8; i++) { await p.mouse.wheel(0, -500); await p.waitForTimeout(60); }
+    for (let i = 0; i < 10; i++) { await p.mouse.move(mid.x - 120, mid.y); await p.mouse.down(); await p.mouse.move(mid.x + 150, mid.y, { steps: 4 }); await p.mouse.up(); }
+    await p.waitForTimeout(1200); await shot(p, 'extent-edge');
+    assert(await press(mid.x + 20, mid.y - 60), '拖过了圆的边缘');
+    await p.locator('.sheet').getByRole('button', { name: '关闭', exact: true }).click();
+    await p.getByRole('radio', { name: '全馆' }).click(); await p.waitForTimeout(900); await p.getByRole('radio', { name: '2D' }).click(); await p.waitForTimeout(600);
+  });
   await step(s, '地图点选添加自定义标记', async () => {
     await tab('清单');
     await p.locator('.sheet').getByRole('button', { name: '添加', exact: true }).click();

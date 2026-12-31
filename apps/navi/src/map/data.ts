@@ -1,4 +1,4 @@
-import { tr, bbox, pathPolylines, polygonArea, tn, type Path, type Vec2 } from '@cmmap/core';
+import { tr, bbox, extentOf, pathPolylines, polygonArea, tn, type Path, type Vec2 } from '@cmmap/core';
 import type { FeatureCollection, Feature, Geometry } from 'geojson';
 import { gates, origins } from '../plan.ts';
 import { fmtMin } from '../time.ts';
@@ -20,9 +20,10 @@ export function makeGeo(s: State) {
 
 /** 只随数据包变化的图层数据 */
 export function staticData(s: State): Record<string, Data> {
-  const { poly, line, point } = makeGeo(s);
+  const { T, poly, line, point } = makeGeo(s);
   const v = s.venue!, e = s.event!, idx = s.index!;
-  const [[x0, y0], [x1, y1]] = v.bounds;
+  const { center, radius } = extentOf(v), rim: Vec2[] = Array.from({ length: 181 }, (_, i) => [center[0] + Math.cos((i * Math.PI) / 90) * radius, center[1] + Math.sin((i * Math.PI) / 90) * radius]);
+  const far = 60_000, frame: Vec2[] = [[-far, -far], [far, -far], [far, far], [-far, far], [-far, -far]];
   const usage = new Map(e.usage.map((u) => [u.space, u]));
   const desks: Data['features'] = [], nums: Data['features'] = [], mids: Data['features'] = [], corp: Data['features'] = [], corpNums: Data['features'] = [];
   idx.booths.forEach((b, i) => {
@@ -47,7 +48,8 @@ export function staticData(s: State): Record<string, Data> {
     base: fc(v.basemap.filter((b) => b.kind !== 'road' && b.kind !== 'path' && b.kind !== 'rail').map((b) => poly(b.points, { kind: b.kind, height: b.height ?? 0, minHeight: b.minHeight ?? 0 }))),
     lines: fc(v.basemap.filter((b) => b.kind === 'road' || b.kind === 'path' || b.kind === 'rail').map((b) => line(b.points, { kind: b.kind, width: b.width ?? 3, underground: !!b.underground }))),
     names: fc(v.basemap.filter((b) => b.kind === 'building' && b.name).map((b) => { const [a, c, d, f] = bbox(b.points); return point([(a + d) / 2, (c + f) / 2], { text: tn(b.name!), area: Math.abs(polygonArea(b.points)) }); })),
-    veil: fc([poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], {})]),
+    veil: fc([poly(rim.slice(1), {})]),
+    outside: fc([{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [frame.map(T), [...rim].reverse().map(T)] } }, line(rim, {})]),
     spaces: fc(v.spaces.map((sp) => poly(sp.polygon, { id: sp.id, level: sp.level, kind: usage.get(sp.id)?.use === 'closed' || sp.kind === 'unavailable' ? 'closed' : sp.kind }))),
     spaceNames: fc(v.spaces.map((sp) => {
       const [a, b, c, d] = bbox(sp.polygon), u = usage.get(sp.id);

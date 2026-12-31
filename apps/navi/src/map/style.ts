@@ -3,7 +3,7 @@ import { getLang } from '@cmmap/core';
 import { FONT, type MapTheme } from './theme.ts';
 
 const EMPTY = { type: 'FeatureCollection' as const, features: [] };
-export const SOURCES = ['base', 'lines', 'names', 'veil', 'spaces', 'spaceNames', 'structures', 'zones', 'desks', 'deskNums', 'deskMids', 'corp', 'corpNums', 'blockLabels', 'pois', 'access', 'accessPois',
+export const SOURCES = ['base', 'lines', 'names', 'veil', 'outside', 'spaces', 'spaceNames', 'structures', 'zones', 'desks', 'deskNums', 'deskMids', 'corp', 'corpNums', 'blockLabels', 'pois', 'access', 'accessPois',
   'marks', 'pins', 'route', 'transfers', 'me', 'selected', 'blocks'] as const;
 
 /** 以米为单位的线宽：z=16 时 1 m ≈ 1.03 px（北纬 35.6°，512 px 瓦片） */
@@ -42,6 +42,8 @@ export function buildStyle(t: MapTheme, dark: boolean): StyleSpecification {
   add({ id: 'line-subway', type: 'line', source: 'lines', filter: ['get', 'underground'], paint: { 'line-color': t.rail, 'line-width': meters(4), 'line-dasharray': [2.5, 2], 'line-opacity': 0.7 } }, plan);
   add({ id: 'building', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'building'], paint: { 'fill-color': t.building, 'fill-outline-color': t.buildingLine } }, plan);
   add({ id: 'veil', type: 'fill', source: 'veil', paint: { 'fill-color': t.land, 'fill-opacity': 0 } }, plan);
+  add({ id: 'outside', type: 'fill', source: 'outside', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': t.outside, 'fill-antialias': false } }, plan);
+  add({ id: 'outside-line', type: 'line', source: 'outside', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': t.outsideLine, 'line-width': 1.5 } }, plan);
   add({ id: 'names', type: 'symbol', source: 'names', minzoom: 15.6, layout: { ...text(11), 'text-max-width': 8 }, paint: { 'text-color': t.subtext, 'text-halo-color': t.halo, 'text-halo-width': 1.2 } }, { always: true });
 
   // 场馆

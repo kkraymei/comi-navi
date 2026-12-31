@@ -1,8 +1,9 @@
-import { AttributionControl, Map as MapLibre, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type MapGeoJSONFeature, type PointLike } from 'maplibre-gl';
+import { AttributionControl, LngLat, Map as MapLibre, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type MapGeoJSONFeature, type PointLike } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { tr, bbox, tn, type LevelId, type Vec2 } from '@cmmap/core';
+import { tr, bbox, extentOf, inExtent, tn, type LevelId, type Vec2 } from '@cmmap/core';
 import { gates, origins, routingKey } from '../plan.ts';
-import { allPois, get, placeOf, set, subscribe, type Selection, type State } from '../store.ts';
+import { allPois, get, placeOf, set, subscribe, toast, type Selection, type State } from '../store.ts';
+import { clampView, MPP0 } from './extent.ts';
 import { accessData, entryData, fc, makeGeo, routeData, routeLegs, shownEntries, staticData, type Data } from './data.ts';
 import { arrowImage, labelBoard, noEntryImage, PIXEL_RATIO, pinBoard, pinImage, poiImage, POI_STYLE, transferImage } from './icons.ts';
 import { buildMarks, buildMeshes, buildRoute, type Mat } from './mesh.ts';
@@ -27,16 +28,17 @@ export class MapController {
   /** 数据包变了，立体模型等用到时再生成 */
   private sceneStale = true;
   private readonly off: () => void;
+  private insets = { top: 90, right: 64, bottom: 90, left: 16 };
   /** 面板遮住的区域，移动视野时避开 */
-  padding = { top: 90, right: 64, bottom: 90, left: 16 };
+  get padding() { return this.insets; }
+  set padding(p) { this.insets = p; if (!this.map.isMoving()) this.settle(); }
 
   constructor(el: HTMLElement, dark: boolean) {
     this.dark = dark;
     const s = get(), v = s.venue!;
-    const [w, e] = [bbox([[v.bounds[0][0], v.bounds[0][1]], [v.bounds[1][0], v.bounds[0][1]], [v.bounds[1][0], v.bounds[1][1]], [v.bounds[0][0], v.bounds[1][1]]].map((p) => s.geo!.toLngLat(p as Vec2))), 0.004];
     this.map = new MapLibre({
-      container: el, style: buildStyle(dark ? DARK : LIGHT, dark), center: s.geo!.toLngLat(v.view.center), zoom: v.view.zoom, bearing: v.view.bearing, minZoom: 12.8, maxZoom: 22, maxPitch: 70,
-      maxBounds: [[w[0] - e, w[1] - e], [w[2] + e, w[3] + e]], attributionControl: false, pitchWithRotate: true, dragRotate: true, fadeDuration: 120, canvasContextAttributes: { antialias: true },
+      container: el, style: buildStyle(dark ? DARK : LIGHT, dark), center: s.geo!.toLngLat(v.view.center), zoom: v.view.zoom, bearing: v.view.bearing, minZoom: 11, maxZoom: 22, maxPitch: 70,
+      transformConstrain: (at, zoom) => this.constrain(at, zoom), renderWorldCopies: false, attributionControl: false, pitchWithRotate: true, dragRotate: true, fadeDuration: 120, canvasContextAttributes: { antialias: true },
       locale: { 'AttributionControl.ToggleAttribution': tr('显示版权信息') }, cancelPendingTileRequestsWhileZooming: false,
     });
     // 署名始终展开并链接到许可页：ODbL 要求看得到来源，收起的图标不够
@@ -83,7 +85,7 @@ export class MapController {
 
   private onLoad(): void {
     this.images();
-    this.scene = new SceneLayer(get().geo!, this.dark ? DARK : LIGHT);
+    this.scene = new SceneLayer(get().geo!, this.dark ? DARK : LIGHT, extentOf(get().venue!));
     this.sceneStale = true;
     if (this.map.getLayer(this.scene.id)) this.map.removeLayer(this.scene.id);
     this.map.addLayer(this.scene, ABOVE_SCENE);
@@ -177,6 +179,7 @@ export class MapController {
   private pickLevel(): LevelId { return get().level; }
   private select(selection: Selection): void {
     const s = get();
+    if (selection.type === 'spot' && !inExtent(s.venue!, selection.at)) { if (s.picking) toast(tr('这里在地图范围之外')); return; }
     if (s.picking) { if (selection.type === 'spot') this.finishPick(selection.at); return; }
     set({ selection, tab: 'map' });
   }
@@ -184,7 +187,7 @@ export class MapController {
 
   private onClick(pt: { x: number; y: number }, ll: Vec2): void {
     const s = get();
-    if (s.picking) { this.finishPick(s.geo!.toLocal(ll)); return; }
+    if (s.picking) { this.select({ type: 'spot', level: this.pickLevel(), at: s.geo!.toLocal(ll) }); return; }
     const box = (r: number): [PointLike, PointLike] => [[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]];
     const hit = (layers: string[], r = 0): MapGeoJSONFeature | undefined => this.map.queryRenderedFeatures(r ? box(r) : [pt.x, pt.y], { layers: layers.filter((l) => this.map.getLayoutProperty(l, 'visibility') !== 'none') })[0];
     if (s.view === 'stack') {
@@ -198,7 +201,7 @@ export class MapController {
     if (pin) return this.select({ type: 'entry', id: String(pin.properties.id) });
     const local = s.geo!.toLocal(ll);
     // 摊位直接用坐标判断，比渲染查询可靠；放大不足时允许就近吸附
-    const reach = Math.max(0.3, 9 * (63617 / 2 ** this.map.getZoom()));
+    const reach = Math.max(0.3, 9 * (MPP0 / 2 ** this.map.getZoom()));
     const near = s.index!.nearest(s.level, local, 6, 45).map(({ booth }) => { const [a, b, c, d] = bbox(booth.polygon); return { booth, d: Math.hypot(Math.max(a - local[0], 0, local[0] - c), Math.max(b - local[1], 0, local[1] - d)) }; }).sort((a, b) => a.d - b.d)[0];
     const poi = hit(['access-pois', 'pois'], 3);
     if (poi && (!near || near.d > 0.2)) return this.select({ type: 'poi', id: String(poi.properties.id) });
@@ -216,6 +219,18 @@ export class MapController {
   }
 
   // ───── 视野 ─────
+  private constrain(at: LngLat, zoom: number): { center: LngLat; zoom: number } {
+    const s = get(), el = this.map?.getContainer(), geo = s.geo;
+    if (!el || !geo || !s.venue || !el.clientWidth || !el.clientHeight) return { center: at, zoom };
+    const p = geo.toLocal([at.lng, at.lat]);
+    const v = clampView(extentOf(s.venue), { width: el.clientWidth, height: el.clientHeight, pad: this.pad(), turn: this.map.getBearing() - geo.ref.bearing, pitch: this.map.getPitch() }, p, Math.min(zoom, this.map.getMaxZoom()));
+    return v.at === p ? { center: at, zoom: v.zoom } : { center: new LngLat(...geo.toLngLat(v.at)), zoom: v.zoom };
+  }
+  /** 遮挡区域变了，视野可能不再符合限制，平滑移回 */
+  private settle(): void {
+    const at = this.map.getCenter(), to = this.constrain(at, this.map.getZoom()), a = this.map.project(at), b = this.map.project(to.center);
+    if (Math.hypot(a.x - b.x, a.y - b.y) > 1) this.map.easeTo({ center: to.center, duration: 250 });
+  }
   private pad() { const h = this.map.getContainer().clientHeight, w = this.map.getContainer().clientWidth, p = this.padding; const k = Math.min(1, (h - 120) / Math.max(1, p.top + p.bottom)); const q = Math.min(1, (w - 120) / Math.max(1, p.left + p.right)); return { top: p.top * k, bottom: p.bottom * k, left: p.left * q, right: p.right * q }; }
   flyTo(level: LevelId, at: Vec2, zoom = 18.6): void {
     const s = get();
@@ -231,7 +246,7 @@ export class MapController {
     const b = bbox(points.map(([x, y]) => [x * cos - y * sin, x * sin + y * cos] as Vec2));
     const el = this.map.getContainer(), p = this.pad();
     const mpp = Math.max((b[2] - b[0] + 6) / Math.max(80, el.clientWidth - p.left - p.right), (b[3] - b[1] + 6) / Math.max(80, el.clientHeight - p.top - p.bottom) * Math.cos((PITCH[s.view] * Math.PI) / 180));
-    const zoom = Math.min(maxZoom, Math.log2(63617 / mpp));
+    const zoom = Math.min(maxZoom, Math.log2(MPP0 / mpp));
     const [cx, cy] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
     const cam = { pitch: PITCH[s.view], center: s.geo!.toLngLat([cx * cos + cy * sin, -cx * sin + cy * cos]), zoom, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2] as [number, number] };
     this.map.easeTo({ ...cam, duration });

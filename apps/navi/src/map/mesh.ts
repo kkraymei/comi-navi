@@ -123,11 +123,11 @@ function part(m: Mesh, e: Mesh, p: ModelPart): void {
   m.cap(top, z1, mat, key ?? z1);
 }
 
-export interface SceneMeshes { ground: Mesh; city: Mesh; cityEdges: Mesh; venue: Mesh; venueEdges: Mesh; furniture: Mesh }
+export interface SceneMeshes { ground: Mesh; /** 可观察范围外的低精度远景 */ far: Mesh; city: Mesh; cityEdges: Mesh; venue: Mesh; venueEdges: Mesh; furniture: Mesh }
 
 /** 只随数据包变化的几何 */
 export function buildMeshes(v: VenuePackage, e: EventPackage, idx: EventIndex): SceneMeshes {
-  const ground = new Mesh(), city = new Mesh(), cityEdges = new Mesh(), venue = new Mesh(), venueEdges = new Mesh(), furniture = new Mesh();
+  const ground = new Mesh(), far = new Mesh(), city = new Mesh(), cityEdges = new Mesh(), venue = new Mesh(), venueEdges = new Mesh(), furniture = new Mesh();
   const elevation = new Map(v.levels.map((l) => [l.id, l.elevation])), closed = new Set(e.usage.filter((u) => u.use === 'closed').map((u) => u.space));
   const Z = (level: string) => elevation.get(level) ?? 0;
 
@@ -135,6 +135,11 @@ export function buildMeshes(v: VenuePackage, e: EventPackage, idx: EventIndex): 
   for (const k of flat) for (const b of v.basemap) if (b.kind === k) ground.cap(b.points, 0, k as Mat);
   for (const k of ['path', 'road', 'rail'] as const) for (const b of v.basemap) if (b.kind === k) for (const r of ribbon(b.points, b.width ?? 3)) ground.cap(r, 0, b.underground ? 'subway' : k);
   for (const b of v.basemap) if (b.kind === 'building') { const z0 = b.minHeight ?? 0, z1 = Math.max(z0 + 0.5, b.height ?? 8); city.prism(b.points, z0, z1, 'building', 0); outline(cityEdges, b.points, z0, z1, 0); }
+
+  for (const b of v.far ?? []) {
+    if (b.kind === 'road') for (const r of ribbon(b.points, b.width ?? 10)) ground.cap(r, 0, 'road');
+    if (b.kind === 'building') far.prism(b.points, 0, Math.max(3, b.height ?? 8), 'building', 0);
+  }
 
   v.spaces.forEach((s) => {
     const z = Z(s.level), hall = s.kind === 'hall', mat: Mat = closed.has(s.id) || s.kind === 'unavailable' ? 'closed' : hall ? 'hall' : 'corridor';
@@ -155,7 +160,7 @@ export function buildMeshes(v: VenuePackage, e: EventPackage, idx: EventIndex): 
     const z = Z(b.level);
     if (b.kind === 'corporate') furniture.prism(b.polygon, z, z + 1.4, 'corp'); else furniture.box(bbox(b.polygon), z, z + 0.75, b.blocked ? 'deskBlocked' : 'desk');
   }
-  return { ground, city, cityEdges, venue, venueEdges, furniture };
+  return { ground, far, city, cityEdges, venue, venueEdges, furniture };
 }
 
 /** 已标记的摊位 */

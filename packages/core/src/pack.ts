@@ -294,6 +294,7 @@ export function validateVenue(v: unknown): PackIssue[] {
   for (const [i, m] of (p.model ?? []).entries()) {
     if (!levels.has(m.level) || !Array.isArray(m.polygon) || m.polygon.length < 3 || !m.polygon.every(isVec) || !isVec(m.z) || (m.shape === 'taper' && !(m.top?.length === 4 && m.top.every(isVec)))) { err('model', tr('3D 部件 {0} 无效', [i])); break; }
   }
+  if (p.extent && !(isVec(p.extent.center) && p.extent.radius > 0 && p.extent.surround >= 0)) err('extent', tr('可观察范围无效'));
   for (const x of p.parking ?? []) if (!x.id || !x.name || !levels.has(x.level) || !isVec(x.at)) err('parking', tr('停车场 {0} 无效', [x.name ?? x.id]));
   checkNetwork(p.network, tr('场馆路网'), out);
   return out;

@@ -2,7 +2,7 @@
   "format": "cmmap.venue-source",
   "schema": 1,
   "id": "tokyo-big-sight",
-  "version": "2026.12.31.4",
+  "version": "2026.12.31.5",
   "name": {"ja":"東京ビッグサイト","zh":"东京 Big Sight（东京国际展示场）","en":"Tokyo Big Sight"},
   "georef": {"origin":[139.7945,35.63],"bearing":146.4543},
   "levels": [
@@ -11,7 +11,7 @@
     {"id":"4F","name":"4F","ordinal":4,"elevation":15}
   ],
   "view": {"center":[-240,90],"zoom":15.6},
-  "bounds": [[-1500,-1330],[1560,580]],
+  "extent": {"center":[45.5,-1.7],"radius":1871,"surround":900},
   "core": [[-760,-620],[460,480]],
   "conditions": [
     {"id":"crosswalk-we","label":"西→东 室外人行横道","note":"仅可由西向东，通常在中午过后开放，当日可能随时关闭。以现场工作人员指示为准。","defaultEnabled":false,"hours":["12:00","16:00"]},
@@ -340,6 +340,15 @@
   ],
   "i18n": {
     "zh": {
+      "豊洲市場": "丰洲市场",
+      "青海二丁目": "青海二丁目",
+      "シンボルプロムナード公園前": "象征散步道公园前",
+      "豊洲六丁目公園": "丰洲六丁目公园",
+      "青海中央ふ頭公園": "青海中央码头公园",
+      "豊洲ぐるり公園": "丰洲环岛公园",
+      "東雲二丁目公園": "东云二丁目公园",
+      "青海緑道公園": "青海绿道公园",
+      "フットサル場": "五人制足球场",
       "水上バス 東京ビッグサイト（有明客船ターミナル）": "水上巴士 东京 Big Sight（有明客船码头）",
       "有明フロンティアビル駐車場": "有明 Frontier 大厦停车场",
       "タイムズ 有明セントラルタワー": "Times 有明中央大厦停车场",
@@ -380,6 +389,15 @@
       "りんかい線 東京テレポート駅": "临海线 东京电讯港站"
     },
     "en": {
+      "豊洲市場": "Toyosu Market",
+      "青海二丁目": "Aomi 2-chome",
+      "シンボルプロムナード公園前": "Symbol Promenade Park",
+      "豊洲六丁目公園": "Toyosu 6-chome Park",
+      "青海中央ふ頭公園": "Aomi Chuo Futo Park",
+      "豊洲ぐるり公園": "Toyosu Gururi Park",
+      "東雲二丁目公園": "Shinonome 2-chome Park",
+      "青海緑道公園": "Aomi Ryokudo Park",
+      "フットサル場": "Futsal Court",
       "TOBU PARK（有明）": "TOBU PARK (Ariake)",
       "水上バス 東京ビッグサイト（有明客船ターミナル）": "Water Bus: Tokyo Big Sight (Ariake Passenger Terminal)",
       "有明フロンティアビル駐車場": "Ariake Frontier Building Parking",
