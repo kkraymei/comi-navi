@@ -14,10 +14,12 @@ export function todayDay(e: EventPackage): EventDay | null {
   const { date } = eventNow(e.timezone);
   return e.days.find((d) => d.date === date) ?? null;
 }
-/** 会期进行中就用当前时间，否则用开场时间 */
+/** 开放时间；官方没有公布时为 null */
+export const dayHours = (d: EventDay, corporate = false): [string, string] | null => (corporate ? d.hours?.corporate : undefined) ?? d.hours?.circle ?? null;
+/** 会期进行中就用当前时间，否则用开场时间（没有公布时按 10:00） */
 export function defaultDepart(e: EventPackage, day: number): { sec: number; live: boolean } {
   const d = e.days.find((x) => x.id === day)!, now = eventNow(e.timezone);
-  const open = toSec(d.hours.circle[0]), close = toSec((d.hours.corporate ?? d.hours.circle)[1]);
+  const open = toSec(dayHours(d)?.[0] ?? '10:00'), close = toSec(dayHours(d, true)?.[1] ?? '24:00');
   if (now.date === d.date && now.sec >= open - 3 * 3600 && now.sec < close) return { sec: Math.max(now.sec, 0), live: true };
   return { sec: open, live: false };
 }

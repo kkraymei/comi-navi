@@ -1,4 +1,4 @@
-import { blockVariants, findBooths, formatDesk, normalizeText, parseBooth, splitCode, type BoothSplit, type ParsedBooth } from './booth.ts';
+import { blockVariants, corporateKey, findBooths, formatDesk, normalizeText, parseBooth, splitCode, type BoothSplit, type ParsedBooth } from './booth.ts';
 import { isFormat } from './format.ts';
 import { add, bbox, dirVec, dist, rectCorners } from './geo.ts';
 import { tr } from './i18n.ts';
@@ -87,7 +87,7 @@ export class EventIndex {
       const [x0, y0, x1, y1] = bbox(c.polygon);
       const center: Vec2 = [(x0 + x1) / 2, (y0 + y1) / 2];
       this.push({
-        key: `${prefix}-${c.no}`, kind: 'corporate', area: prefix, block: null, blockIndex: -1, no: Number(c.no),
+        key: corporateKey(pack.numbering, c.no), kind: 'corporate', area: prefix, block: null, blockIndex: -1, no: Number(c.no.replace(/^\D+/, '')),
         level: this.levelOfSpace(c.space), space: c.space, center, polygon: c.polygon,
         face: (Math.atan2(c.access[1] - center[1], c.access[0] - center[0]) * 180) / Math.PI,
         seq: 0, along: x1 - x0, access: c.access, blocked: false,
@@ -111,6 +111,9 @@ export class EventIndex {
   private cellKey(level: LevelId, p: Vec2): string {
     return `${level}:${Math.floor(p[0] / EventIndex.CELL)}:${Math.floor(p[1] / EventIndex.CELL)}`;
   }
+
+  /** 一张桌子是否再分 a / b 两半 */
+  get splits(): boolean { return this.pack.numbering.splits.length > 0; }
 
   blockId(i: number): string {
     const b = this.pack.blocks[i]!;
@@ -171,10 +174,9 @@ export class EventIndex {
 
   resolveParsed(p: ParsedBooth, day: number | null = null): ResolveResult {
     if (p.kind === 'corporate') {
-      const prefix = this.pack.numbering.corporate?.prefix ?? '企業';
-      const b = this.byKey.get(`${prefix}-${p.no}`);
+      const b = this.byKey.get(corporateKey(this.pack.numbering, p.no));
       if (b) return { ok: true, value: this.toResolved(b, ''), warnings: [] };
-      const near = this.booths.filter((x) => x.kind === 'corporate' && String(x.no).startsWith(p.no.slice(0, -1))).map((x) => x.key);
+      const near = this.booths.filter((x) => x.kind === 'corporate' && (this.pack.numbering.corporate?.heads ? x.key : String(x.no)).startsWith(p.no.slice(0, -1))).map((x) => x.key);
       return { ok: false, issue: { type: 'unknown-number', suggestions: near.slice(0, 6) } };
     }
     const candidates = (this.byBlock.get(p.block!) ?? []).filter((i) => !p.area || this.pack.blocks[i]!.area === p.area);
@@ -205,14 +207,14 @@ export class EventIndex {
     const warnings: string[] = [];
     if (!this.isOpenOn(b, day)) warnings.push(tr('{0}{1} 块在第 {2} 日不设摊', [block.area, block.name, day]));
     if (b.blocked) warnings.push(tr('{0} 在配置图上标为柱位或无摊位', [key]));
-    if (!p.split) warnings.push(tr('未注明 a / b'));
+    if (!p.split && this.splits) warnings.push(tr('未注明 a / b'));
     return { ok: true, value: this.toResolved(b, p.split), warnings };
   }
 
   resolve(input: string, day: number | null = null): ResolveResult {
     const hall = this.hallCode(input);
     if (hall) return { ok: true, value: hall, warnings: [] };
-    const p = parseBooth(input);
+    const p = parseBooth(input, this.pack.numbering);
     if (!p) return { ok: false, issue: { type: 'unparsed' } };
     return this.resolveParsed(p, day);
   }
@@ -244,12 +246,18 @@ export class EventIndex {
     const exact = this.resolve(s);
     if (exact.ok) {
       const { booth, split } = exact.value;
-      if (split || booth.kind === 'corporate') return [exact.value];
+      if (split || booth.kind === 'corporate' || !this.splits) return [exact.value];
       return [exact.value, this.toResolved(booth, 'a'), this.toResolved(booth, 'b')];
     }
     if (exact.issue.type !== 'unparsed' && 'suggestions' in exact.issue) {
       const alt = exact.issue.suggestions.map((c) => this.get(c)).filter((x): x is ResolvedBooth => !!x);
       if (alt.length) return alt.slice(0, limit);
+    }
+    if (this.pack.numbering.areas) {
+      // 只写了一部分：按「馆字 + 块 + 编号」逐字往下配，馆字可以省
+      const plain = (v: string) => v.toUpperCase().replace(/[-\s_·・:]/g, ''), q = plain(s).replace(/號?館|号?馆/, ''), alias = Object.entries(this.pack.numbering.areas).flatMap(([k, v]) => v.filter((w) => q.startsWith(w.toUpperCase())).map((w) => k + q.slice(w.length)));
+      if (!q) return [];
+      return this.booths.filter((b) => { const k = plain(b.key); return [q, ...alias].some((w) => k.startsWith(w) || (b.block && k.slice(b.area.length).startsWith(w))); }).slice(0, limit).map((b) => this.toResolved(b, ''));
     }
     if (/^\d{1,4}$/.test(s)) {
       return this.booths.filter((b) => b.kind === 'corporate' && String(b.no).startsWith(s)).slice(0, limit).map((b) => this.toResolved(b, ''));
@@ -282,7 +290,7 @@ export class EventIndex {
   scan(text: string, day: number | null = null): { raw: string; result: ResolveResult }[] {
     const s = normalizeText(text), halls = this.hallMatches(s);
     if (halls.length) return halls.map(({ raw, value }) => ({ raw, result: { ok: true, value, warnings: [] } }));
-    return findBooths(s).map((m) => ({ raw: s.slice(m.index, m.index + m.length), result: this.resolveParsed(m, day) }));
+    return findBooths(s, { numbering: this.pack.numbering }).map((m) => ({ raw: s.slice(m.index, m.index + m.length), result: this.resolveParsed(m, day) }));
   }
 }
 

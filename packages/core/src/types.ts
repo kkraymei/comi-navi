@@ -171,7 +171,8 @@ export interface EventDay {
   date: string;
   label: string;
   weekday: string;
-  hours: { circle: [string, string]; corporate?: [string, string] };
+  /** 官方没有公布、或没有查到时省略 */
+  hours?: { circle: [string, string]; corporate?: [string, string] };
 }
 
 export interface EventBlock {
@@ -260,7 +261,9 @@ export interface EventPackage {
     pad: number;
     splits: string[];
     /** 企业摊位编号的规范前缀与数字位数范围 */
-    corporate?: { prefix: string; digits: [number, number] };
+    corporate?: { prefix: string; digits: [number, number]; /** 编号自带字母（CPA01）时列出全部字头；此时企业编号就是完整写法，不再加前缀 */ heads?: string[] };
+    /** 地区字不是「東西南」的展会：地区字 → 也认得的其他写法。块名可以是一到两个字母或天干 */
+    areas?: Record<string, string[]>;
     halls?: HallCode[];
   };
   /** 当地货币（ISO 4217），省略为 JPY */

@@ -119,7 +119,7 @@ function EventNotice() {
   );
   return (
     <button type="button" className="event-notice" onClick={() => set({ dialog: { type: 'build', ...(e.sample ? {} : { id: e.id }) } })}>
-      <span>{e.sample ? tr('示例展会，内容均为虚构') : tr('{0}：还没有地图', [localName(e.name)])}</span><b>{tr('导入官方 PDF')}</b>
+      <span>{e.sample ? tr('示例展会，内容均为虚构') : tr('{0}：还没有地图', [localName(e.name)])}</span><b>{tr('导入官方图')}</b>
     </button>
   );
 }

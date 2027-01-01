@@ -1,4 +1,4 @@
-import { normalizeText, parseBooth } from './booth.ts';
+import { boothKey, normalizeText, parseBooth } from './booth.ts';
 import {
   checkRecord, LIST_OF, RECORD_TYPES,
   type Confidence, type ExchangeContext, type ExchangeFile, type InfoActivity, type InfoMaterial, type InfoOf, type InfoPlace, type InfoSession, type InfoSource, type Participant, type RecordType,
@@ -213,8 +213,8 @@ export function fixPlace(p: InfoPlace, c: PlaceContext, dataset: string): PlaceF
 }
 /** 没有地图时也把编号写成规范形式，生成地图后才能对上 */
 export function looseCode(code: string, e: EventPackage): string | null {
-  const p = parseBooth(cleanCode(code));
-  return !p ? null : p.kind === 'corporate' ? `${e.numbering.corporate?.prefix ?? '企業'}-${p.no}` : p.area && p.block ? `${p.area}${p.block}-${p.no.padStart(e.numbering.pad, '0')}${p.split}` : null;
+  const p = parseBooth(cleanCode(code), e.numbering);
+  return p && boothKey(e.numbering, p);
 }
 
 // ─────────────── 时段 ───────────────

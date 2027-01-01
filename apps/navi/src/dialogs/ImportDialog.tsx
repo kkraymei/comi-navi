@@ -4,7 +4,7 @@ import { putImage } from '../db.ts';
 import { decode, guessEncoding, type Encoding } from '../encoding.ts';
 import { restoreInfo } from '../info.ts';
 import { isPending } from '../packs.ts';
-import { codeExample, followEvent, hallOnly, newEntry, saveEntries, set, toast, useApp } from '../store.ts';
+import { codeExample, codeLabels, followEvent, hallOnly, newEntry, saveEntries, set, toast, useApp } from '../store.ts';
 import { Icon, Modal, PriorityBadge, Segmented } from '../ui.tsx';
 import { EncodingSelect } from './InfoDialogs.tsx';
 
@@ -107,7 +107,7 @@ export function ImportDialog({ initial = '', initialBytes }: { initial?: string 
   return (
     <Modal title={tr('批量导入')} onClose={close} wide footer={<><span className="grow">{result ? [tr('识别 {0} 条', [rows.length]), bad ? tr('{0} 条需要处理', [bad]) : null, result.ignored.length ? tr('忽略 {0} 行', [result.ignored.length]) : null].filter(Boolean).join(tr('，')) : ''}</span><button type="button" className="btn primary" disabled={!use.length || settled !== text} onClick={() => void submit()}>{tr('导入 {0}', [use.length || ''])}</button></>}>
       <div className="form">
-        <textarea id="import-text" rows={7} aria-label={tr('要导入的文字')} placeholder={hallOnly(s.event!) ? tr('每行一个，编号写上馆号：\n{0}A01 某摊位 ¥80 ★★★ #徽章', [s.event!.numbering.halls![0]!.label]) : tr('每行一个，编号写法随意：\n東ア-14a 某社团 ¥1500 ★★★ #新刊\n2日目 西め03b 13:00前\n企業1111 立牌')} value={text} onChange={(e) => { const c = findShareCode(e.target.value); if (c && openShareCode(c)) return; const v = e.target.value; setText(v); setSrc(null); setFix({}); setOff(new Set()); if (/^\s*\{[^]*"cmmap\.import"/.test(v) || /^\ufeff?"?format"?[,\t]/.test(v) || isInfoTable(v)) void routeText(v, tr('粘贴的内容')).catch(() => undefined); }} />
+        <textarea id="import-text" rows={7} aria-label={tr('要导入的文字')} placeholder={codeLabels(s.event!) ? tr('每行一个，编号写上馆号：\n{0}A01 某摊位 ¥80 ★★★ #徽章', [codeLabels(s.event!)![0]]) : tr('每行一个，编号写法随意：\n東ア-14a 某社团 ¥1500 ★★★ #新刊\n2日目 西め03b 13:00前\n企業1111 立牌')} value={text} onChange={(e) => { const c = findShareCode(e.target.value); if (c && openShareCode(c)) return; const v = e.target.value; setText(v); setSrc(null); setFix({}); setOff(new Set()); if (/^\s*\{[^]*"cmmap\.import"/.test(v) || /^\ufeff?"?format"?[,\t]/.test(v) || isInfoTable(v)) void routeText(v, tr('粘贴的内容')).catch(() => undefined); }} />
         {src ? <EncodingSelect value={src.encoding} onChange={(encoding) => { setSrc({ ...src, encoding }); setText(decode(src.bytes, encoding)); setFix({}); setOff(new Set()); }} /> : null}
         {looksLikePresence(settled) ? <button type="button" className="notice" onClick={() => set({ dialog: { type: 'coser', text } })}><Icon name="clock" size={18} />{tr('看起来是 Coser 的行程。点此识别名字和在场时间')}</button> : null}
         <div className="row">

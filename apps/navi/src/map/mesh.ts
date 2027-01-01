@@ -154,7 +154,7 @@ export function buildMeshes(v: VenuePackage, e: EventPackage, idx: EventIndex): 
   });
   for (const p of v.model ?? []) part(venue, venueEdges, p);
 
-  for (const z of e.zones) furniture.cap(z.polygon, Z(z.level) + 0.2, z.kind === 'closed' ? 'closed' : 'cosplay');
+  for (const z of e.zones) if (z.kind !== 'other') furniture.cap(z.polygon, Z(z.level) + 0.2, z.kind === 'closed' ? 'closed' : 'cosplay');
   for (const g of e.structures) for (const p of g.polygons) furniture.prism(p, Z(g.level), Z(g.level) + CUT, 'structure');
   for (const b of idx.booths) {
     const z = Z(b.level);

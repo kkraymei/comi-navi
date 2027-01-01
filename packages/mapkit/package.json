@@ -1,1 +1,1 @@
-{ "name": "@cmmap/mapkit", "version": "0.5.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./pdf": "./src/pdf-web.ts" }, "dependencies": { "@cmmap/core": "*", "pdfjs-dist": "^6.5.438" } }
+{ "name": "@cmmap/mapkit", "version": "0.5.1", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./pdf": "./src/pdf-web.ts", "./picture": "./src/picture-web.ts" }, "dependencies": { "@cmmap/core": "*", "pdfjs-dist": "^6.5.438" } }

@@ -50,13 +50,16 @@ export interface PackListing {
   nameEn?: string;
   size: number;
   sha256: string;
+  /** 需要这个版本以上的 App 才用得了 */
+  minApp?: string;
 }
-export interface PackIndex { format: Format<'index'>; schema: 1; packs: PackListing[] }
+export interface PackIndex { format: Format<'index'>; schema: 1; packs: PackListing[]; /** 旧版 App 不认得的数据包单独放：0.5.0 及以前只读 packs，不会看到它们 */ gated?: PackListing[] }
 
-export function parsePackIndex(json: unknown): PackListing[] {
+/** @param app 当前 App 版本；要求更高版本的数据包不列出 */
+export function parsePackIndex(json: unknown, app?: string): PackListing[] {
   const x = json as Partial<PackIndex> | null;
   if (!isFormat(x?.format, 'index') || x.schema !== 1 || !Array.isArray(x.packs)) return [];
-  return x.packs.filter((p) => (p?.type === 'venue' || p?.type === 'event' || p?.type === 'recipe') && typeof p.id === 'string' && typeof p.version === 'string' && typeof p.name === 'string'
+  return [...x.packs, ...(Array.isArray(x.gated) ? x.gated : []).filter((p) => app && typeof p?.minApp === 'string' && compareVersions(app, p.minApp) >= 0)].filter((p) => (p?.type === 'venue' || p?.type === 'event' || p?.type === 'recipe') && typeof p.id === 'string' && typeof p.version === 'string' && typeof p.name === 'string'
     && typeof p.sha256 === 'string' && /^[0-9a-f]{64}$/.test(p.sha256) && typeof p.file === 'string' && /^(?!.*\.\.)[\w./-]+\.json$/.test(p.file) && !p.file.startsWith('/'));
 }
 

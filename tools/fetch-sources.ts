@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { MapProject } from '@cmmap/mapkit';
+import { findSource } from './picture.ts';
 import { LOCAL_DIR, RECIPE_DIR } from './paths.ts';
 
 const file = path.resolve(process.argv[2] ?? path.join(RECIPE_DIR, 'c109.project.json'));
@@ -14,6 +15,8 @@ const dir = LOCAL_DIR;
 fs.mkdirSync(dir, { recursive: true });
 let bad = 0;
 for (const s of project.sources) {
+  // 图片所在的页面不提供固定的下载地址，要自己打开页面保存
+  if (!/\.pdf$/i.test(s.file)) { const f = findSource(dir, s.file, s.sha256); console.log(f ? `${s.title}：已在 ${path.relative(dir, f)}` : `${s.title}：请打开 ${s.url} 自行保存原图，放进 ${dir}`); if (!f) bad++; continue; }
   const to = path.join(dir, s.file);
   if (!fs.existsSync(to)) {
     if (!s.url) { console.log(`${s.file}：缺少，且工程里没有下载地址`); bad++; continue; }

@@ -232,7 +232,7 @@ const project: MapProject = {
         示例展会不使用: 'Not used by the sample event', 示例咨询台: 'Sample information desk', 示例快递发送点: 'Sample shipping counter', '厕所（示例位置）': 'Toilet (sample position)', 示例救护点: 'Sample first aid', 示例排队区: 'Sample queue area', 示例贩售处: 'Sample shop', 示例寄存处: 'Sample cloakroom',
       },
     },
-    notes: ['这是用来演示功能的虚构展会：编号、摊位、入场口和规定都不是真的，请不要按它安排行程。', '真实展会的地图由你在本机导入官方 PDF 生成，见「更多 → 从官方 PDF 生成地图」。'],
+    notes: ['这是用来演示功能的虚构展会：编号、摊位、入场口和规定都不是真的，请不要按它安排行程。', '真实展会的地图由你在本机导入官方图生成，在「更多」里操作。'],
   },
   sources: [{ id: 'demo', file: 'demo.pdf', title: TITLE, license: 'CC0 1.0', sha256: crypto.createHash('sha256').update(pdf).digest('hex') }],
   frames,

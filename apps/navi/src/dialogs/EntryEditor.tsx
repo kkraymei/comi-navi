@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatDesk, newId, parseBooth, PRIORITY_LABEL, STATUS_LABEL, tn, tr, type Entry, type Priority, type ShopItem, type VisitStatus } from '@cmmap/core';
+import { boothKey, newId, parseBooth, PRIORITY_LABEL, STATUS_LABEL, tn, tr, type Entry, type Priority, type ShopItem, type VisitStatus } from '@cmmap/core';
 import { storeImage } from '../images.ts';
-import { budgetLabel, codeExample, deleteEntries, hallOnly, levelName, newEntry, pickSpot, saveEntries, set, spaceName, toast, useApp } from '../store.ts';
+import { budgetLabel, codeExample, codeLabels, deleteEntries, hallOnly, levelName, newEntry, pickSpot, saveEntries, set, spaceName, toast, useApp } from '../store.ts';
 import { yen } from '../time.ts';
-import { BoothPicker } from '../BoothPicker.tsx';
+import { BoothPicker, pickerLabel, PickerMark } from '../BoothPicker.tsx';
 import { isPending } from '../packs.ts';
 import { Field, Group, Icon, IconButton, Modal, PRIORITY_VAR, Segmented, Thumb } from '../ui.tsx';
 
@@ -19,8 +19,8 @@ export function EntryEditor({ id, draft }: { id: string | null; draft?: Partial<
   const res = useMemo(() => (code.trim() ? s.index!.resolve(code, e.day) : null), [code, e.day, s.index]);
   // 还没有地图时无从核对，写法完整就照样保存
   const loose = useMemo(() => {
-    const p = isPending(s.event!) && !hallOnly(s.event!) ? parseBooth(code) : null, n = s.event!.numbering;
-    return !p ? null : p.kind === 'corporate' ? `${n.corporate?.prefix ?? '企業'}-${p.no}` : p.area && p.block ? formatDesk(p.area, p.block, Number(p.no), n.pad) + p.split : null;
+    const p = isPending(s.event!) && !hallOnly(s.event!) ? parseBooth(code, s.event!.numbering) : null;
+    return p && boothKey(s.event!.numbering, p);
   }, [code, s.event]);
   // 写法认不出时按罗马字再找一遍（shi45b）
   const suggestions = useMemo(() => (!res || res.ok ? [] : 'suggestions' in res.issue && res.issue.suggestions.length ? res.issue.suggestions.slice(0, 5) : s.index!.suggest(code, 5).map((x) => x.code)), [res, code, s.index]);
@@ -62,9 +62,9 @@ export function EntryEditor({ id, draft }: { id: string | null; draft?: Partial<
       <form id="entry-form" className="form" onSubmit={(ev) => { ev.preventDefault(); void save(); }} onPaste={(ev) => { const f = [...ev.clipboardData.files]; if (f.length) { ev.preventDefault(); void addImages(f); } }}>
         {custom ? <p className="hint">{tr('自定义标记：{0} 地图选点', [levelName(s, e.spot!.level)])}</p> : (
           <div className="code-row"><Field label={tr('摊位编号')} error={res && !res.ok && !loose ? (res.issue.type === 'unparsed' ? tr('无法识别的编号格式') : hallOnly(s.event!) ? tr('认不出是哪个馆，请写上馆号') : tr('本届地图中没有这个编号')) : null}
-            hint={loose ? tr('{0} · 生成地图后显示位置', [loose]) : res?.ok ? <>{res.value.code} · {spaceName(s, res.value.booth.space)}{res.value.booth.approx ? ` · ${tr('没有摊位地图，只标到馆')}` : ''}{res.warnings.length ? ` · ${res.warnings.join(tr('，'))}` : ''}</> : hallOnly(s.event!) ? tr('要写上馆号，例如 {0}', [codeExample(s.event!)]) : tr('例如 東ア-14a、西め03b、企業 1111')}>
+            hint={loose ? tr('{0} · 生成地图后显示位置', [loose]) : res?.ok ? <>{res.value.code} · {spaceName(s, res.value.booth.space)}{res.value.booth.approx ? ` · ${tr('没有摊位地图，只标到馆')}` : ''}{res.warnings.length ? ` · ${res.warnings.join(tr('，'))}` : ''}</> : codeLabels(s.event!) ? tr('要写上馆号，例如 {0}', [codeExample(s.event!)]) : tr('例如 東ア-14a、西め03b、企業 1111')}>
             <input id="f-code" value={code} autoFocus={!id && !code} autoComplete="off" onChange={(x) => setCode(x.target.value)} />
-          </Field>{s.index!.booths.length ? <button type="button" className="kana-btn" aria-label={tr('用假名表选择编号')} title={tr('用假名表选择编号')} onClick={() => setPicker(true)}><b lang="ja">あ</b></button> : null}</div>
+          </Field>{s.index!.booths.length ? <button type="button" className="kana-btn" aria-label={pickerLabel(s.event!)} title={pickerLabel(s.event!)} onClick={() => setPicker(true)}><PickerMark e={s.event!} /></button> : null}</div>
         )}
         {!id && !custom && !code ? <button type="button" className="btn" onClick={() => pickSpot({ name: e.name })}><Icon name="gps" size={18} />{tr('没有编号，在地图上标记位置')}</button> : null}
         {suggestions.length ? <div className="chips">{suggestions.map((x) => <button key={x} type="button" className="chip" onClick={() => setCode(x)}>{x}</button>)}</div> : null}

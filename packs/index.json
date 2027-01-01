@@ -21,8 +21,8 @@
    "nameEn": "Sample Event (fictional)",
    "venue": "tokyo-big-sight",
    "file": "events/demo/demo.event.json",
-   "size": 200151,
-   "sha256": "7081b2e79e4f210a6ae6cafe1a9b018e295a5ea713d45ccb869c0c6645206c7d"
+   "size": 200127,
+   "sha256": "ffc359f806cb6e96c9816798a909687f983ddb95508cf01f01e6b695f712902a"
   },
   {
    "type": "event",
@@ -75,6 +75,20 @@
    "file": "venues/tokyo-big-sight/tokyo-big-sight.venue.json",
    "size": 621690,
    "sha256": "7d06411b647b7271538ce2fbba73014153dcfcac84a2384f43c8764516dfa1a1"
+  }
+ ],
+ "gated": [
+  {
+   "type": "recipe",
+   "id": "cp33",
+   "version": "2027.1.1",
+   "name": "COMICUP 33（上海，2026 年 12 月）",
+   "nameEn": "COMICUP 33 (Shanghai, December 2026)",
+   "venue": "necc-shanghai",
+   "minApp": "0.5.1",
+   "file": "recipes/cp33.project.json",
+   "size": 20156,
+   "sha256": "e4fc9cc36b9316d1aa072aa1dfe77d62419bb58758e03c15208b34ca50761fef"
   }
  ]
 }

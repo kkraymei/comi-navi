@@ -22,6 +22,8 @@ export interface NavGenInput {
   spur?: number;
   /** 忽略小于此尺寸的独立障碍（如细柱），避免中线绕柱成环 */
   ignoreSmall?: number;
+  /** 大片空地里没有通道可言，中线会离两边很远：按这个间隔（米）铺成网格走道 */
+  open?: number;
 }
 
 export interface NavGenResult {
@@ -151,11 +153,26 @@ export function rasterize(input: NavGenInput): Raster {
   return r;
 }
 
+/** 在离障碍足够远的地方放上虚拟的小方块，细化后就成了网格。只影响中线，不影响可走范围 */
+function lattice(r: Raster, step: number): Uint8Array {
+  const { w, h, cell } = r, d = new Float32Array(w * h), out = r.free.slice();
+  for (let i = 0; i < d.length; i++) d[i] = r.free[i] ? 1e9 : 0;
+  const relax = (i: number, j: number, c: number) => { const v = d[j]! + c; if (v < d[i]!) d[i] = v; };
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!d[i]) continue; relax(i, i - 1, 1); relax(i, i - w, 1); relax(i, i - w - 1, 1.41); relax(i, i - w + 1, 1.41); }
+  for (let y = h - 2; y > 0; y--) for (let x = w - 2; x > 0; x--) { const i = y * w + x; if (!d[i]) continue; relax(i, i + 1, 1); relax(i, i + w, 1); relax(i, i + w + 1, 1.41); relax(i, i + w - 1, 1.41); }
+  const s = Math.round(step / cell), half = Math.round(s / 5), need = half * 1.41 + 1.2 / cell;
+  for (let y = s >> 1; y < h; y += s) for (let x = s >> 1; x < w; x += s) {
+    if (d[y * w + x]! < need) continue;
+    for (let b = -half; b <= half; b++) for (let a = -half; a <= half; a++) out[(y + b) * w + x + a] = 0;
+  }
+  return out;
+}
+
 export function generateNetwork(input: NavGenInput): NavGenResult {
   const issues: string[] = [];
   const raster = rasterize(input);
   const { w, h } = raster;
-  const sk = thin(raster.free, w, h);
+  const sk = thin(input.open ? lattice(raster, input.open) : raster.free, w, h);
 
   // ── 像素骨架 → 图 ──
   const N8 = [-w, 1, w, -1, -w + 1, w + 1, w - 1, -w - 1];

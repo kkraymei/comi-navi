@@ -126,6 +126,7 @@ export function setVenue(v: unknown): void {
 export async function openProject(p: unknown): Promise<void> {
   const q = p as MapProject;
   if (!isFormat(q?.format, 'project') || q.schema !== 1 || !Array.isArray(q.frames)) throw new Error('这不是 CMMap 地图工程文件');
+  if (q.frames.some((f) => f.picture)) throw new Error('这份工程从官方图片识别，编辑器目前只支持 PDF；请在 App 的「从官方图生成地图」里使用');
   if (state.venue?.id !== q.event.venue.id) await loadVenue(q.event.venue.id);
   set({ project: q, docs: {}, builds: {}, undo: [], redo: [], frameId: q.frames[0]?.id ?? null, step: 'source', tool: 'select', selection: null, saved: 'pending' });
   persist();

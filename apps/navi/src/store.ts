@@ -284,7 +284,9 @@ export const conditionOn = (s: State, c: AccessCondition): boolean => s.settings
 
 /** 没有逐个摊位的地图，编号只能标到馆 */
 export const hallOnly = (e: EventPackage): boolean => !!e.numbering.halls?.length && !e.desks.no.length && !e.corporate.length;
-export const codeExample = (e: EventPackage): string => { const h = e.numbering.halls!; return tr('{0}、{1}', [`${h[0]!.label}A01`, `${(h[1] ?? h[0]!).label}B12`]); };
+/** 编号要写在最前面的馆号或馆字；「東西南」那一套返回 null */
+export const codeLabels = (e: EventPackage): [string, string] | null => { const l = e.numbering.halls?.map((h) => h.label) ?? Object.keys(e.numbering.areas ?? {}); return l.length ? [l[0]!, l[1] ?? l[0]!] : null; };
+export const codeExample = (e: EventPackage): string => { const [a, b] = codeLabels(e)!; return tr('{0}、{1}', [`${a}A01`, `${b}B12`]); };
 export const currencyOf = (e: EventPackage): string => e.currency ?? 'JPY';
 export const budgetLabel = (e: EventPackage): string => (currencyOf(e) === 'JPY' ? tr('预算（日元）') : currencyOf(e) === 'CNY' ? tr('预算（人民币）') : tr('预算（{0}）', [currencyOf(e)]));
 export function levelName(s: State, id: LevelId): string { return s.venue?.levels.find((l) => l.id === id)?.name ?? id; }

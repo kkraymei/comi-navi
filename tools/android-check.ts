@@ -7,9 +7,12 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { _android, type AndroidDevice, type Page } from 'playwright-core';
+import type { MapProject } from '@cmmap/mapkit';
 import { createEntry, encodeShare, GeoFrame, type VenuePackage } from '../packages/core/src/index.ts';
 import { checked, look, pick } from './menu.ts';
 import { ROOT } from './paths.ts';
+import { findSource } from './picture.ts';
+import { samplePicture } from './sample-picture.ts';
 
 const args = process.argv.slice(2), si = args.indexOf('--shots'), shots = si < 0 ? null : args.splice(si, 2)[1]!;
 const oi = args.indexOf('--only'), only = oi < 0 ? null : new RegExp(args.splice(oi, 2)[1]!);
@@ -131,12 +134,38 @@ await step('由 PDF 在本机生成地图（旧 WebView 也能用）', async () 
   const dir = path.join(ROOT, 'packs/events/demo'), project = JSON.parse(fs.readFileSync(path.join(dir, 'demo.project.json'), 'utf8')) as { event: Record<string, unknown> };
   Object.assign(project.event, { id: 'mine', name: { ja: '自作サンプル', zh: '自制展会' }, sample: false });
   await tab('更多'); await p.locator('.more').getByRole('button', { name: /^地图数据包/ }).click(); await modal('地图数据包').locator('input[type=file]').setInputFiles({ name: 'mine.project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
-  const m = modal('从官方 PDF 生成地图'); await m.locator('.pdfs li').waitFor();
+  const m = modal('从官方图生成地图'); await m.locator('.pdfs li').waitFor();
   await m.locator('input[type=file][accept*=pdf]').setInputFiles({ name: 'demo.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(dir, 'demo.pdf')) });
   await m.getByText('已选择，版本一致').waitFor(); await m.getByRole('button', { name: '生成地图', exact: true }).click();
   await m.waitFor({ state: 'detached', timeout: 60_000 }); await tab('更多');
   assert((await p.getByLabel('当前展会').inputValue()) === 'mine', '没有切换到生成的展会');
   await p.getByLabel('当前展会').selectOption('demo'); await tab('地图');
+});
+await step('由图片在本机认出编号并生成地图（旧 WebView 也能用）', async () => {
+  const pic = samplePicture(JSON.parse(fs.readFileSync(path.join(ROOT, 'packs/venues/necc-shanghai/necc-shanghai.venue.json'), 'utf8')) as VenuePackage);
+  await tab('更多'); await p.locator('.more').getByRole('button', { name: /^地图数据包/ }).click(); await modal('地图数据包').locator('input[type=file]').setInputFiles({ name: 'p.project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pic.project)) });
+  const m = modal('从官方图生成地图'); await m.locator('.pdfs li').waitFor();
+  await m.locator('input[type=file][accept*=image]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: pic.png() });
+  await m.getByText('已选择').waitFor(); await m.getByRole('button', { name: '生成地图', exact: true }).click();
+  await m.waitFor({ state: 'detached', timeout: 60_000 });
+  await until(async () => /112 桌，企业 3 个/.test(await p.locator('.toasts').innerText()), '摊位数量不对');
+  await p.locator('#search').fill('1.1 b33'); await p.locator('.hits button').first().click(); await p.getByRole('heading', { name: '壹B-33' }).waitFor();
+  await tab('更多'); await p.getByLabel('当前展会').selectOption('demo'); await tab('地图');
+});
+const cp33 = JSON.parse(fs.readFileSync(path.join(ROOT, 'packs/recipes/cp33.project.json'), 'utf8')) as MapProject, big = findSource(path.join(ROOT, '.sources'), cp33.sources[0]!.file, cp33.sources[0]!.sha256);
+if (big) await step('用本机保存的官方大图生成 CP33：内存够用，数量正确', async () => {
+  await tab('更多'); await p.getByLabel('当前展会').selectOption('cp33'); await p.locator('.more').getByRole('button', { name: '从官方图生成地图' }).click();
+  const m = modal('从官方图生成地图'); await m.locator('.pdfs li').waitFor();
+  await m.locator('input[type=file][accept*=image]').setInputFiles({ name: 'weibo.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(big) });
+  await m.getByText('已选择，版本一致').waitFor({ timeout: 20_000 }); const t = Date.now(); await m.getByRole('button', { name: '生成地图', exact: true }).click();
+  let peak = 0;
+  await until(async () => { peak = Math.max(peak, Number(/TOTAL PSS:\s+(\d+)/.exec(await sh(`dumpsys meminfo ${PKG}`))?.[1] ?? 0)); return !(await m.isVisible()); }, '三分钟内没有生成完', 180_000);
+  const took = Date.now() - t;
+  await until(async () => /10244 桌，企业 222 个/.test(await p.locator('.toasts').innerText()), `摊位数量不对：${await p.locator('.toasts').innerText()}`);
+  await p.locator('#search').fill('捌甲24'); await p.locator('.hits button').first().click(); await p.getByRole('heading', { name: '捌甲-24' }).waitFor(); await sleep(900); await shot('cp33');
+  await look(p, '3D'); await sleep(900); await shot('cp33-3d'); await look(p, '2D');
+  await tab('更多'); await p.getByLabel('当前展会').selectOption('demo'); await tab('地图');
+  return `${(took / 1000).toFixed(0)} 秒，主进程内存峰值 ${Math.round(peak / 1024)} MB`;
 });
 await step('广州、上海场馆：编号标到馆，切回示例展会', async () => {
   for (const [id, code, hall] of [['firefly40', '4号馆H02', /4号馆 · 2F/], ['bw2026', '3A24', /3H · 0m/]] as const) {

@@ -219,7 +219,7 @@ export class MapController {
     if (near && near.d <= Math.min(reach, 4) && this.map.getZoom() >= 16) {
       const { booth } = near;
       let split = '';
-      if (booth.kind === 'circle' && !booth.blocked) {
+      if (booth.kind === 'circle' && !booth.blocked && s.index!.splits) {
         const da = dist2(s.index!.splitCenter(booth, 'a'), local), db = dist2(s.index!.splitCenter(booth, 'b'), local);
         split = da < db ? 'a' : 'b';
       }

@@ -113,9 +113,9 @@ export function tableToExchange(rows: readonly string[][], c: ScheduleContext, o
       const hall = get('hall'), person = get('person'), role = get('role'), name = get('name'), company = get('company'), brief = get('summary').slice(0, 300), work = get('work').split(/\s*[/／、,;；]\s*/).filter(Boolean).slice(0, 30);
       let locator: Locator, label = code;
       const bare = /^\d{3,4}$/.test(code), inHall = c.event.numbering.halls && code ? [c.index.resolve(code), c.index.resolve(`${hall}${code}`)].find((x) => x.ok) : undefined;
-      const booth = inHall ?? (code && (bare || parseBooth(code)) ? c.index.resolve(bare ? `企業${code}` : code) : null);
+      const booth = inHall ?? (code && (bare || parseBooth(code, c.event.numbering)) ? c.index.resolve(bare ? `企業${code}` : code) : null);
       if (booth?.ok) { locator = { kind: booth.value.booth.kind, code: booth.value.code }; label = booth.value.code; }
-      else if (code && parseBooth(code)) { const p = parseBooth(code)!; locator = { kind: p.kind, code: looseCode(code, c.event) ?? code }; label = locator.code!; }
+      else if (code && parseBooth(code, c.event.numbering)) { const p = parseBooth(code, c.event.numbering)!; locator = { kind: p.kind, code: looseCode(code, c.event) ?? code }; label = locator.code!; }
       else {
         const own = code ? findArea(code, c).area : null, area = own ?? (hall ? findArea(hall, c).area : null);
         locator = area?.locator ?? { kind: 'unknown', ...(code ? { raw: code.slice(0, 200) } : {}) };

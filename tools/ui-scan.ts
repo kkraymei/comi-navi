@@ -80,7 +80,7 @@ await Promise.all(([['zh', 'light'], ['zh', 'dark'], ['en', 'light']] as const).
   await p.locator('.locate-btn').click(); await scan('8locate'); await modal.getByRole('button', { name: L('关闭') }).click();
   await tab('路线'); await scan('9config'); await p.locator('.sheet .btn.primary').first().click(); await p.locator('.stops').waitFor(); await scan('10plan');
   await p.getByRole('button', { name: L('开始导航') }).click(); await scan('11nav'); await tab('地图'); await scan('12banner'); await tab('更多'); await scan('13more'); await p.locator('.more').getByRole('button', { name: L('地图数据包') }).click(); await scan('13packs'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
-  await p.getByRole('button', { name: L('从官方 PDF 生成地图') }).click(); await modal.locator('.pdfs li').first().waitFor(); await scan('14build'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
+  await p.getByRole('button', { name: L('从官方图生成地图') }).click(); await modal.locator('.pdfs li').first().waitFor(); await scan('14build'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
   await p.getByRole('button', { name: L('声明、隐私、数据来源与许可') }).click(); await scan('15about'); await p.locator('.modal-body').evaluate((e) => { for (const d of e.querySelectorAll('details[lang]')) (d as HTMLDetailsElement).open = true; }); await scan('15about-all'); await modal.getByRole('button', { name: L('关闭'), exact: true }).click();
   // 活动资料与 Coser：英文一遍把示例里的中文名换掉，只查界面文字
   let n = 0;

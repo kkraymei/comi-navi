@@ -4,7 +4,7 @@ import {
   type Entry, type EntryFilter, type EntrySort, type Priority, type VisitStatus,
 } from '@cmmap/core';
 import { mapRef } from '../map/controller.ts';
-import { budgetLabel, deleteEntries, hallOnly, pickSpot, placeOf, saveEntries, set, setDay, spaceName, updateEntry, useApp, type ListView } from '../store.ts';
+import { budgetLabel, codeLabels, deleteEntries, hallOnly, pickSpot, placeOf, saveEntries, set, setDay, spaceName, updateEntry, useApp, type ListView } from '../store.ts';
 import { useBack } from '../gesture.ts';
 import { isPending } from '../packs.ts';
 import { yen } from '../time.ts';
@@ -141,7 +141,7 @@ function MyList({ list }: { list: Entry[] }) {
         <div className="empty">
           <h2>{tr('还没有摊位')}</h2>
           <p>{tr('粘贴一串编号就能批量导入，比如：')}</p>
-          <pre>{hallOnly(s.event!) ? tr('{0}A01 徽章套装 ¥80 ★★★\n{1}B12', [s.event!.numbering.halls![0]!.label, (s.event!.numbering.halls![1] ?? s.event!.numbering.halls![0]!).label]) : tr('東ア-14a 新刊套装 ¥1500 ★★★\n西め03b\n企業 1111 立牌 2200')}</pre>
+          <pre>{codeLabels(s.event!) ? tr('{0}A01 徽章套装 ¥80 ★★★\n{1}B12', codeLabels(s.event!)!) : tr('東ア-14a 新刊套装 ¥1500 ★★★\n西め03b\n企業 1111 立牌 2200')}</pre>
           <div className="row"><button type="button" className="btn primary" onClick={() => set({ dialog: { type: 'import' } })}>{tr('批量导入')}</button><button type="button" className="btn" onClick={() => pickSpot()}>{tr('在地图上标记位置')}</button></div>
         </div>
       ) : !list.length ? <div className="empty"><p>{tr('没有符合条件的摊位。')}</p><button type="button" className="btn" onClick={() => set({ filter: emptyFilter() })}>{tr('清除筛选')}</button></div> : null}

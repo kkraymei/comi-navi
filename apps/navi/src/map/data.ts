@@ -31,11 +31,13 @@ export function staticData(s: State): Record<string, Data> {
     if (b.kind === 'corporate') {
       const [a0, b0, a1, b1] = bbox(b.polygon);
       corp.push(poly(b.polygon, { key: b.key, level: b.level }, i));
-      corpNums.push(point(b.center, { key: b.key, level: b.level, text: String(b.no), size: Math.min(a1 - a0, b1 - b0) }));
+      // CPA33 与 CPS33 在同一个馆里，只写数字分不清
+      corpNums.push(point(b.center, { key: b.key, level: b.level, text: e.numbering.corporate?.heads ? b.key : String(b.no), size: Math.min((a1 - a0) * (e.numbering.corporate?.heads ? 0.8 : 1), b1 - b0) }));
       return;
     }
     desks.push(poly(b.polygon, { key: b.key, level: b.level, blocked: b.blocked }, i));
-    if (!b.blocked) nums.push(point(b.center, { level: b.level, text: String(b.no).padStart(2, '0') }));
+    if (!b.blocked) nums.push(point(b.center, { level: b.level, text: String(b.no).padStart(2, '0'), ...(b.along < 1.2 ? { tight: true, rank: b.no % 10 ? (b.no % 5 ? 2 : 1) : 0 } : {}) }));
+    if (!idx.splits) return;
     const ang = ((b.seq + 90) * Math.PI) / 180, [a0, b0, a1, b1] = bbox(b.polygon);
     const half = (Math.abs(Math.cos(ang)) > 0.7 ? a1 - a0 : b1 - b0) / 2;
     mids.push(line([[b.center[0] - Math.cos(ang) * half, b.center[1] - Math.sin(ang) * half], [b.center[0] + Math.cos(ang) * half, b.center[1] + Math.sin(ang) * half]], { level: b.level }));

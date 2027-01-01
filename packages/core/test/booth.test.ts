@@ -31,3 +31,14 @@ describe('摊位编号解析', () => {
     expect(normalizeText('ｶﾞｲﾄﾞ\u200b１２')).toBe('ガイド12');
   });
 });
+
+describe('国内展会的编号', () => {
+  const numbering = { pad: 2, splits: [], corporate: { prefix: '企业', heads: ['CPA', 'CPS'] }, areas: { 壹: ['1.1', '1', '一'], 捌: ['8.1', '8', '八'] } };
+  const read = (s: string) => { const p = parseBooth(s, numbering); return p && (p.kind === 'corporate' ? p.no : `${p.area ?? '?'}${p.block}-${p.no.padStart(2, '0')}${p.split}`); };
+  it.each([['壹A01', '壹A-01'], ['1.1 A01', '壹A-01'], ['一馆A-01', '壹A-01'], ['捌 甲 24', '捌甲-24'], ['8甲24', '捌甲-24'], ['壹ab12', '壹AB-12'], ['A01', '?A-01'], ['cpa33', 'CPA33'], ['CPS 12', 'CPS12']])('%s → %s', (input, want) => expect(read(input)).toBe(want));
+  it.each(['', 'Vol2', '你好', '2026/12/26', 'CPA'])('「%s」不是编号', (s) => expect(read(s)).toBeNull());
+  it('从文字里找；日本展会的写法不受影响', () => {
+    expect(findBooths('先去壹A01和捌甲24，再去CPA33（¥80）', { numbering }).map((h) => `${h.area ?? ''}${h.block ?? ''}${h.no}`)).toEqual(['壹A1', '捌甲24', 'CPA33']);
+    expect(parseBooth('東ア14a')).toMatchObject({ area: '東', block: 'ア' });
+  });
+});

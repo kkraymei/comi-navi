@@ -7,7 +7,7 @@ import { addItem, confirmPlace, datasetSize, dateOf, dayItems, inList, infoItems
 import { mapRef } from '../map/controller.ts';
 import { isNative, saveFile } from '../native.ts';
 import { get, set, toast, updateEntry, useApp, type State } from '../store.ts';
-import { toHHMM, toSec } from '../time.ts';
+import { toHHMM, dayHours, toSec } from '../time.ts';
 import { Chip, Group, Icon, IconButton, Switch } from '../ui.tsx';
 import { hostOf } from './PlaceCard.tsx';
 
@@ -39,7 +39,7 @@ function phaseText(list: readonly InfoSession[], phase: Phase, sec: number): str
 
 /** 当天时间条：实色是公布的时段，只有开始时间的向后渐隐 */
 function DayBar({ list, now }: { list: readonly InfoSession[]; now: number | null }) {
-  const d = useApp((s) => s.event!.days.find((x) => x.id === s.day)!), from = Math.min(toSec(d.hours.circle[0]), ...list.flatMap((x) => (x.start ? [toSec(x.start)] : []))), to = Math.max(toSec((d.hours.corporate ?? d.hours.circle)[1]), ...list.flatMap((x) => (x.end ? [toSec(x.end)] : [])));
+  const d = useApp((s) => s.event!.days.find((x) => x.id === s.day)!), from = Math.min(toSec(dayHours(d)?.[0] ?? '10:00'), ...list.flatMap((x) => (x.start ? [toSec(x.start)] : []))), to = Math.max(toSec(dayHours(d, true)?.[1] ?? '17:00'), ...list.flatMap((x) => (x.end ? [toSec(x.end)] : [])));
   const at = (sec: number) => `${Math.max(0, Math.min(100, ((sec - from) / (to - from)) * 100)).toFixed(1)}%`, timed = list.filter((x) => isLive(x) && x.start);
   if (!timed.length) return null;
   return <div className="day-bar" aria-hidden="true">{timed.map((x, i) => <i key={i} className={x.end ? '' : 'open'} style={{ left: at(toSec(x.start!)), right: `calc(100% - ${at(x.end ? toSec(x.end) : Math.min(to, toSec(x.start!) + 5400))})` }} />)}{now !== null && now > from && now < to ? <b style={{ left: at(now) }} /> : null}</div>;

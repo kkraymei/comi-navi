@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 import { checked, look, pick } from './menu.ts';
+import { samplePicture } from './sample-picture.ts';
 import { ROOT } from './paths.ts';
 import { serve } from './serve.ts';
 
@@ -562,7 +563,7 @@ async function pdf(browser: Browser): Promise<void> {
   });
   /** 打开生成对话框并选择 PDF；等到能点「生成地图」 */
   const generate = async (id: string, files: string[]) => {
-    await q.locator('.more').getByRole('button', { name: '从官方 PDF 生成地图' }).click();
+    await q.locator('.more').getByRole('button', { name: '从官方图生成地图' }).click();
     if (await modal.getByLabel('展会').count()) await modal.getByLabel('展会').selectOption(id);
     await modal.locator('.pdfs li').first().waitFor();
     await modal.locator('input[type=file][accept*=pdf]').setInputFiles(files);
@@ -588,6 +589,46 @@ async function pdf(browser: Browser): Promise<void> {
     assert(hit === JSON.stringify([want.blocks, want.desks, want.corporate, want.network]), '与命令行生成的地图不同');
     assert(!sent.length, `生成时访问了 ${sent[0]}`); q.off('request', log);
     assert((await q.locator('.event-notice').count()) === 0, '真实地图不应标为示例');
+  });
+  await step(s, '载入工程与官方图片，在本机认出编号：缩略图与别的图会说明，重新压缩过的也能用', async () => {
+    const sent: string[] = [], log = (r: { url(): string; method(): string }) => { if (r.method() !== 'GET') sent.push(r.url()); };
+    q.on('request', log);
+    const pic = samplePicture(JSON.parse(fs.readFileSync(path.join(ROOT, 'packs/venues/necc-shanghai/necc-shanghai.venue.json'), 'utf8'))), png = (name: string, scale?: number) => ({ name, mimeType: 'image/png', buffer: pic.png(scale) });
+    await q.locator('.tabs button', { hasText: '更多' }).click();
+    await q.locator('.more').getByRole('button', { name: /^地图数据包/ }).click();
+    const install = (p: unknown) => q.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: 'p.project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(p)) });
+    await install({ ...pic.project, minApp: '99.0.0' });
+    await until(async () => /需要 CMMap 99\.0\.0/.test(await q.locator('body').innerText()), '没有说明要先更新 App');
+    await install(pic.project);
+    const file = modal.locator('input[type=file][accept*="image/png"]');
+    await modal.locator('.pdfs li').waitFor(); await file.waitFor({ state: 'attached' });
+    for (const [f, want] of [[{ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('hello') }, /不是能识别的图片/], [png('small.png', 0.5), /只有 1650×716/], [{ name: 'icon.png', mimeType: 'image/png', buffer: fs.readFileSync(path.join(ROOT, 'apps/navi/public/icon-192.png')) }, /长宽比不一样/]] as const) {
+      await file.setInputFiles(f);
+      await until(async () => want.test(await modal.innerText()), `选 ${f.name} 时没有说明`);
+    }
+    await file.setInputFiles(png('saved (1).png', 0.96));
+    await modal.getByText('已选择').waitFor();
+    await modal.getByRole('button', { name: '生成地图', exact: true }).click();
+    await modal.waitFor({ state: 'detached', timeout: 60_000 * slow });
+    await until(async () => /112 桌，企业 3 个/.test(await q.locator('.toasts').innerText()), '摊位数量不对');
+    assert(!sent.length, `生成时发出了 ${sent[0]}`); q.off('request', log);
+    for (const [word, code] of [['1.1 b33', '壹B-33'], ['cps26', 'CPS26']] as const) {
+      await q.locator('#search').fill(word); await q.locator('#search').press('Enter');
+      await q.locator('.sheet.card').getByRole('heading', { name: code }).waitFor();
+    }
+    await shot(q, 'picture');
+    // 选号：馆字 → 字母 → 数字；企业先选字头。没有 a/b 半桌
+    await q.locator('.kana-btn').first().click();
+    await modal.getByRole('button', { name: 'H', exact: true }).click();
+    for (const d of '32') await modal.getByRole('button', { name: d, exact: true }).click();
+    assert((await modal.getByText('a 半桌').count()) === 0, '没有半桌的展会不该让选 a/b');
+    await modal.getByRole('button', { name: '在地图上查看' }).click();
+    await q.locator('.sheet.card').getByRole('heading', { name: '壹H-32' }).waitFor();
+    await q.locator('.kana-btn').first().click();
+    await modal.getByText('企业', { exact: true }).click(); await modal.getByRole('button', { name: 'CPA', exact: true }).click();
+    for (const d of '45') await modal.getByRole('button', { name: d, exact: true }).click();
+    await modal.getByRole('button', { name: '在地图上查看' }).click();
+    await q.locator('.sheet.card').getByRole('heading', { name: 'CPA45' }).waitFor();
   });
   const official = ['C109AppealEnclosure.pdf', 'C109_Kigyou_Booth_Pamphlet.pdf'].map((f) => path.join(ROOT, '.sources', f));
   if (official.every((f) => fs.existsSync(f))) await step(s, '用本机的官方 PDF 生成 C109，旧清单重新显示位置', async () => {

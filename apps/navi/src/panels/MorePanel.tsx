@@ -27,7 +27,7 @@ export function PacksDialog() {
     const used = get().packs.find((p) => p.type === r.type && p.id === r.id)!.version;
     toast(used === r.version ? tr('已导入 {0} {1}', [r.id, r.version]) : tr('已有更新的版本 {0}，继续使用它', [used]));
   };
-  const ORIGIN = { builtin: null, imported: tr('自行导入'), repo: tr('联网更新'), pdf: tr('由 PDF 在本机生成') };
+  const ORIGIN = { builtin: null, imported: tr('自行导入'), repo: tr('联网更新'), pdf: tr('由官方图在本机生成') };
   const remove = async (key: string) => {
     await removePack(key); await refreshPacks();
     const left = eventChoices(get().packs);
@@ -66,7 +66,7 @@ export function MorePanel() {
 
       <Group title={tr('展会地图')}>
         {events.length > 1 ? <Field label={tr('当前展会')}><select value={e.id} onChange={(x) => void openEvent(x.target.value).catch((err: Error) => toast(err.message))}>{events.map((p) => <option key={p.id} value={p.id}>{packName(p)}{p.type === 'recipe' ? tr('（未生成地图）') : ''}</option>)}</select></Field> : <p className="cell"><b>{localName(e.name)}</b></p>}
-        <button type="button" className="cell action" onClick={() => set({ dialog: { type: 'build', ...(e.sample ? {} : { id: e.id }) } })}>{tr('从官方 PDF 生成地图')}</button>
+        <button type="button" className="cell action" onClick={() => set({ dialog: { type: 'build', ...(e.sample ? {} : { id: e.id }) } })}>{tr('从官方图生成地图')}</button>
         <button type="button" className="cell nav" onClick={() => set({ dialog: { type: 'packs' } })}><span className="grow">{tr('地图数据包')}</span><small>{tr('{0} 个', [s.packs.length])}</small><Icon name="chevron" size={16} /></button>
       </Group>
 

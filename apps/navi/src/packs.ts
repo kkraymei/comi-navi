@@ -1,13 +1,16 @@
 import { compareVersions, isFormat, tr, validateEvent, validateVenue, type EventPackage, type PackIssue, type PackListing, type VenuePackage } from '@cmmap/core';
-import type { MapProject } from '@cmmap/mapkit';
+import type { MapProject, PictureSpec } from '@cmmap/mapkit';
 import { listPacks, putPack } from './db.ts';
 
-/** recipe = 布局规则：没有摊位数据，用户导入官方 PDF 后在本机生成同名的展会地图 */
+/** recipe = 布局规则：没有摊位数据，用户导入官方图后在本机生成同名的展会地图 */
 export type PackType = 'venue' | 'event' | 'recipe';
 export type PackData = VenuePackage | EventPackage | MapProject;
 export interface PackInfo { type: PackType; id: string; version: string; name: string; nameEn?: string; venue?: string; origin: 'builtin' | 'imported' | 'repo' | 'pdf'; load: () => Promise<PackData> }
 
 const url = (f: string) => new URL(`packs/${f}`, document.baseURI).href;
+
+/** 官方只发图片的来源：它的识别参数。来源是 PDF 时为 undefined */
+export const pictureOf = (p: MapProject, source: string): PictureSpec | undefined => p.frames.find((f) => f.source === source)?.picture;
 
 /** 内置包 + 用户导入或生成的包；同 id 取版本较新者 */
 export async function availablePacks(builtinOnly = false): Promise<PackInfo[]> {
@@ -56,9 +59,10 @@ export async function importPack(text: string, venues: VenuePackage[], from: 'fi
   let issues: PackIssue[];
   if (type === 'recipe') {
     const p = data as MapProject;
+    if (p.minApp && compareVersions(__APP_VERSION__, p.minApp) < 0) return fail('app', tr('这份布局规则需要 CMMap {0} 或更新的版本，请先更新 App', [p.minApp]));
     // 工程里没有地图；用它生成一次空的展会包，元数据有问题会在这里暴露
     try {
-      if (p.schema !== 1 || !p.frames.length || !p.sources.length || p.frames.some((f) => !p.sources.some((s) => s.id === f.source))) throw new Error('frames');
+      if (p.schema !== 1 || !p.frames.length || !p.sources.length || p.frames.some((f) => !p.sources.some((s) => s.id === f.source)) || [p.event.usage, p.event.closedPortals, p.event.conditions, p.event.notes].some((x) => !Array.isArray(x))) throw new Error('frames');
       issues = validateEvent(await pendingEvent(p, venue!), venue);
     } catch (e) { console.warn(e); return fail('project', tr('地图工程不完整，无法使用')); }
   } else issues = type === 'venue' ? validateVenue(data) : validateEvent(data, venue);

@@ -1,0 +1,1284 @@
+{
+ "format": "cmmap.project",
+ "schema": 1,
+ "minApp": "0.5.1",
+ "event": {
+  "id": "cp33",
+  "version": "2027.1.1",
+  "name": {
+   "ja": "COMICUP 33",
+   "zh": "COMICUP 33（上海，2026 年 12 月）",
+   "en": "COMICUP 33 (Shanghai, December 2026)"
+  },
+  "venue": {
+   "id": "necc-shanghai",
+   "minVersion": "2027.1.1"
+  },
+  "timezone": "Asia/Shanghai",
+  "currency": "CNY",
+  "days": [
+   {
+    "id": 1,
+    "date": "2026-12-26",
+    "label": "第 1 天",
+    "weekday": "土"
+   },
+   {
+    "id": 2,
+    "date": "2026-12-27",
+    "label": "第 2 天",
+    "weekday": "日"
+   }
+  ],
+  "numbering": {
+   "pad": 2,
+   "splits": [],
+   "corporate": {
+    "prefix": "企业",
+    "digits": [
+     2,
+     2
+    ],
+    "heads": [
+     "CPA",
+     "CPB",
+     "CPC",
+     "CPG",
+     "CPS"
+    ]
+   },
+   "areas": {
+    "壹": [
+     "1.1",
+     "1",
+     "一",
+     "壱"
+    ],
+    "贰": [
+     "2.1",
+     "2",
+     "二",
+     "貳",
+     "弐"
+    ],
+    "叁": [
+     "3.1",
+     "3",
+     "三",
+     "參"
+    ],
+    "肆": [
+     "4.1",
+     "4",
+     "四"
+    ],
+    "捌": [
+     "8.1",
+     "8",
+     "八"
+    ]
+   }
+  },
+  "usage": [
+   {
+    "space": "h1",
+    "use": "circle"
+   },
+   {
+    "space": "h2",
+    "use": "circle"
+   },
+   {
+    "space": "h3",
+    "use": "circle"
+   },
+   {
+    "space": "h4",
+    "use": "circle"
+   },
+   {
+    "space": "h8",
+    "use": "circle"
+   },
+   {
+    "space": "h5",
+    "use": "corporate"
+   },
+   {
+    "space": "h6",
+    "use": "corporate"
+   },
+   {
+    "space": "h7",
+    "use": "closed",
+    "note": "安检与候场缓冲区，没有摊位"
+   }
+  ],
+  "closedPortals": [],
+  "conditions": [],
+  "access": {
+   "entrances": [
+    {
+     "poi": "v12",
+     "name": "南登录厅方向（普通票）",
+     "note": "地铁 2 号线 5、6 号口出站，经南广场到 7.1 馆安检检票。这里只导到南登录厅，排队与进馆口以现场指引为准。"
+    },
+    {
+     "poi": "v8",
+     "name": "东登录厅（穿着角色服装的普通票）",
+     "note": "穿着角色服装的普通票游客经过分流点后，从这里安检检票。"
+    }
+   ],
+   "note": "VIP 票从 1、2 号馆之间的通道入场，App 没有收录这条通道。入场路线取自主办方公布的路线图，当天以现场工作人员指引为准。",
+   "car": "主办方推荐普通票停进博会 P3、穿着角色服装的停进博会 P8、VIP 停北广场停车场，车位有限。",
+   "source": {
+    "title": "COMICUP33 游客入场路线（主办方微博，入场口的参考）",
+    "url": "https://weibo.com/1843256734/5379691839488740",
+    "retrieved": "2027-01-01"
+   }
+  },
+  "i18n": {
+   "en": {
+    "第 1 天": "Day 1",
+    "第 2 天": "Day 2",
+    "安检与候场缓冲区，没有摊位": "Security and holding area; no booths",
+    "南登录厅方向（普通票）": "South Lobby side (standard tickets)",
+    "地铁 2 号线 5、6 号口出站，经南广场到 7.1 馆安检检票。这里只导到南登录厅，排队与进馆口以现场指引为准。": "From Line 2 exits 5 and 6, cross the South Square to the security check in Hall 7.1. Directions here end at the South Lobby. Follow staff for the queue and the entry point.",
+    "东登录厅（穿着角色服装的普通票）": "East Lobby (standard tickets in costume)",
+    "穿着角色服装的普通票游客经过分流点后，从这里安检检票。": "Standard ticket holders in costume are directed here for security and ticket checks.",
+    "VIP 票从 1、2 号馆之间的通道入场，App 没有收录这条通道。入场路线取自主办方公布的路线图，当天以现场工作人员指引为准。": "VIP tickets enter through the passage between Halls 1 and 2, which isn’t in this app. Entry routes are from the map published by the organizer. Follow staff on the day.",
+    "主办方推荐普通票停进博会 P3、穿着角色服装的停进博会 P8、VIP 停北广场停车场，车位有限。": "The organizer suggests CIIE lot P3 for standard tickets, CIIE lot P8 if in costume, and the North Square lot for VIP. Spaces are limited.",
+    "COMICUP33 游客入场路线（主办方微博，入场口的参考）": "COMICUP33 entry routes (organizer’s Weibo; reference for entrances)",
+    "编号与位置由你导入的官方场地图图片在本机认出，编制规则时已与官方图核对。图片被压缩或缩小后可能漏认。": "Booth numbers and positions were read on this device from the official map image you imported, and checked against it when these rules were written. Compressed or shrunken images may lose some booths.",
+    "「创摊」「原创游戏」两区的编号字太小，没有认出来，地图上只画出位置；4.1 馆的 CPC07–09 与 CPC06 画在一起。": "Numbers in the 创摊 and 原创游戏 areas are too small to read, so only their positions are shown. CPC07–09 in Hall 4.1 are drawn together with CPC06.",
+    "场馆内每个馆只标了通往中央的一个门，馆与馆之间的侧门没有收录。": "Only the door towards the centre is marked for each hall. Side doors between halls are not included.",
+    "COMICUP33 全馆场地图（竖长图，含 7 个馆）": "COMICUP33 map of all halls (tall image, 7 halls)",
+    "1.1 馆": "Hall 1.1",
+    "2.1 馆": "Hall 2.1",
+    "3.1 馆": "Hall 3.1",
+    "4.1 馆": "Hall 4.1",
+    "5.1 馆": "Hall 5.1",
+    "6.1 馆": "Hall 6.1",
+    "8.1 馆": "Hall 8.1",
+    "创摊": "Creator stalls (创摊)",
+    "原创游戏": "Original games (原创游戏)"
+   }
+  },
+  "notes": [
+   "编号与位置由你导入的官方场地图图片在本机认出，编制规则时已与官方图核对。图片被压缩或缩小后可能漏认。",
+   "「创摊」「原创游戏」两区的编号字太小，没有认出来，地图上只画出位置；4.1 馆的 CPC07–09 与 CPC06 画在一起。",
+   "场馆内每个馆只标了通往中央的一个门，馆与馆之间的侧门没有收录。"
+  ]
+ },
+ "sources": [
+  {
+   "id": "map",
+   "file": "6ddddd9egy1ikc23usxr5j23oobknb2o.jpg",
+   "title": "COMICUP33 全馆场地图（竖长图，含 7 个馆）",
+   "url": "https://weibo.com/1843256734/5379691839488740",
+   "retrieved": "2027-01-01",
+   "sha256": "ee0d440a7bb899e298d641f962b6ce92378cd04bd1681800b44d9cf033a7b659"
+  }
+ ],
+ "frames": [
+  {
+   "id": "h1",
+   "title": "1.1 馆",
+   "source": "map",
+   "pages": [],
+   "region": [
+    1040,
+    2503,
+    4360,
+    3934
+   ],
+   "kind": "circle",
+   "level": "0m",
+   "control": [
+    {
+     "page": [
+      1071.5,
+      2523
+     ],
+     "venue": [
+      118,
+      398
+     ]
+    },
+    {
+     "page": [
+      4331,
+      2523
+     ],
+     "venue": [
+      118,
+      132
+     ]
+    },
+    {
+     "page": [
+      1071.5,
+      3914
+     ],
+     "venue": [
+      6,
+      398
+     ]
+    },
+    {
+     "page": [
+      4331,
+      3914
+     ],
+     "venue": [
+      6,
+      132
+     ]
+    }
+   ],
+   "area": "壹",
+   "blocks": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S"
+   ],
+   "spaces": [
+    {
+     "space": "h1"
+    }
+   ],
+   "picture": {
+    "width": 4776,
+    "height": 14999,
+    "rows": [
+     1130,
+     2590,
+     2750,
+     3850
+    ],
+    "numbers": "A 1-72, B 1-82, C 1-99, D 1-34, E 1-82, F 1-72, G 1-72, H 1-82, I 1-82, J 1-56, K 1-66, L 1-83, M 1-20, N 1-66, O 1-56, P 1-56, Q 1-66, R 1-66, S 1-58",
+    "booths": [
+     {
+      "region": [
+       2760,
+       2545,
+       3920,
+       3890
+      ]
+     }
+    ],
+    "expect": {
+     "desks": 1270
+    }
+   },
+   "nav": {
+    "region": [
+     [
+      [
+       1072,
+       3914
+      ],
+      [
+       4331,
+       3914
+      ],
+      [
+       4331,
+       3045
+      ],
+      [
+       3767,
+       2523
+      ],
+      [
+       1072,
+       2523
+      ]
+     ]
+    ],
+    "clearance": 0.3,
+    "cell": 0.25,
+    "spur": 3,
+    "ignoreSmall": 1.5,
+    "open": 9
+   },
+   "gates": [
+    {
+     "id": "h1.a",
+     "at": [
+      4049,
+      2784
+     ]
+    }
+   ],
+   "zones": [
+    {
+     "id": "chuangtan",
+     "name": "创摊",
+     "kind": "other",
+     "polygon": [
+      [
+       2770,
+       2605
+      ],
+      [
+       3520,
+       2605
+      ],
+      [
+       3520,
+       3520
+      ],
+      [
+       2770,
+       3520
+      ]
+     ]
+    },
+    {
+     "id": "game",
+     "name": "原创游戏",
+     "kind": "other",
+     "polygon": [
+      [
+       2770,
+       3540
+      ],
+      [
+       3540,
+       3540
+      ],
+      [
+       3540,
+       3800
+      ],
+      [
+       2770,
+       3800
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h2",
+   "title": "2.1 馆",
+   "source": "map",
+   "pages": [],
+   "region": [
+    1040,
+    4664,
+    4360,
+    6095
+   ],
+   "kind": "circle",
+   "level": "0m",
+   "control": [
+    {
+     "page": [
+      1071.5,
+      4684
+     ],
+     "venue": [
+      -14,
+      398
+     ]
+    },
+    {
+     "page": [
+      4331,
+      4684
+     ],
+     "venue": [
+      -14,
+      132
+     ]
+    },
+    {
+     "page": [
+      1071.5,
+      6075
+     ],
+     "venue": [
+      -126,
+      398
+     ]
+    },
+    {
+     "page": [
+      4331,
+      6075
+     ],
+     "venue": [
+      -126,
+      132
+     ]
+    }
+   ],
+   "area": "贰",
+   "blocks": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z",
+    "AB",
+    "IJ",
+    "RQ",
+    "YZ",
+    "甲",
+    "乙",
+    "丙",
+    "丁",
+    "戊",
+    "己"
+   ],
+   "spaces": [
+    {
+     "space": "h2"
+    }
+   ],
+   "picture": {
+    "width": 4776,
+    "height": 14999,
+    "rows": [
+     1130,
+     4750,
+     3800,
+     6010
+    ],
+    "numbers": "A 1-20, B 1-68, C 1-58, D 1-66, E 1-66, F 1-56, G 1-56, H 1-66, I 1-66, J 1-24, K 1-66, L 1-56, M 1-56, N 1-66, O 1-66, P 1-56, Q 1-30, R 1-82, S 1-72, T 1-82, U 1-82, V 1-72, W 1-72, X 1-82, Y 1-82, Z 1-36, AB 1-12, IJ 1-13, RQ 1-18, YZ 1-17, 甲 1-82, 乙 1-72, 丙 1-72, 丁 1-82, 戊 1-82, 己 1-72",
+    "expect": {
+     "desks": 2126
+    }
+   },
+   "nav": {
+    "region": [
+     [
+      [
+       1072,
+       4684
+      ],
+      [
+       1072,
+       6075
+      ],
+      [
+       3767,
+       6075
+      ],
+      [
+       4331,
+       5553
+      ],
+      [
+       4331,
+       4684
+      ]
+     ]
+    ],
+    "clearance": 0.3,
+    "cell": 0.25,
+    "spur": 3,
+    "ignoreSmall": 1.5,
+    "open": 9
+   },
+   "gates": [
+    {
+     "id": "h2.a",
+     "at": [
+      4049,
+      5814
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h3",
+   "title": "3.1 馆",
+   "source": "map",
+   "pages": [],
+   "region": [
+    1040,
+    6783,
+    4360,
+    8214
+   ],
+   "kind": "circle",
+   "level": "0m",
+   "control": [
+    {
+     "page": [
+      1071.5,
+      6803
+     ],
+     "venue": [
+      -404,
+      126
+     ]
+    },
+    {
+     "page": [
+      4331,
+      6803
+     ],
+     "venue": [
+      -138,
+      126
+     ]
+    },
+    {
+     "page": [
+      1071.5,
+      8194
+     ],
+     "venue": [
+      -404,
+      12
+     ]
+    },
+    {
+     "page": [
+      4331,
+      8194
+     ],
+     "venue": [
+      -138,
+      12
+     ]
+    }
+   ],
+   "area": "叁",
+   "blocks": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z",
+    "甲",
+    "乙",
+    "丙",
+    "丁",
+    "戊",
+    "己"
+   ],
+   "spaces": [
+    {
+     "space": "h3"
+    }
+   ],
+   "picture": {
+    "width": 4776,
+    "height": 14999,
+    "rows": [
+     1130,
+     6870,
+     3800,
+     8130
+    ],
+    "numbers": "A 1-82, B 1-82, C 1-82, D 1-82, E 1-82, F 1-82, G 1-82, H 1-82, I 1-82, J 1-82, K 1-82, L 0-83, M 1-82, N 1-82, O 1-82, P 1-82, Q 1-66, R 1-66, S 1-66, T 1-66, U 1-66, V 1-66, W 1-66, X 1-66, Y 1-66, Z 1-66, 甲 1-66, 乙 1-66, 丙 1-66, 丁 1-66, 戊 1-66, 己 1-66",
+    "expect": {
+     "desks": 2370
+    }
+   },
+   "nav": {
+    "region": [
+     [
+      [
+       1072,
+       8194
+      ],
+      [
+       4331,
+       8194
+      ],
+      [
+       4331,
+       7340
+      ],
+      [
+       3767,
+       6803
+      ],
+      [
+       1072,
+       6803
+      ]
+     ]
+    ],
+    "clearance": 0.3,
+    "cell": 0.25,
+    "spur": 3,
+    "ignoreSmall": 1.5,
+    "open": 9
+   },
+   "gates": [
+    {
+     "id": "h3.a",
+     "at": [
+      4049,
+      7071
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h4",
+   "title": "4.1 馆",
+   "source": "map",
+   "pages": [],
+   "region": [
+    1040,
+    8922,
+    4360,
+    10353
+   ],
+   "kind": "circle",
+   "level": "0m",
+   "control": [
+    {
+     "page": [
+      1071.5,
+      8942
+     ],
+     "venue": [
+      -404,
+      -12
+     ]
+    },
+    {
+     "page": [
+      4331,
+      8942
+     ],
+     "venue": [
+      -138,
+      -12
+     ]
+    },
+    {
+     "page": [
+      1071.5,
+      10333
+     ],
+     "venue": [
+      -404,
+      -126
+     ]
+    },
+    {
+     "page": [
+      4331,
+      10333
+     ],
+     "venue": [
+      -138,
+      -126
+     ]
+    }
+   ],
+   "area": "肆",
+   "blocks": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z",
+    "甲",
+    "乙",
+    "丙",
+    "丁",
+    "戊",
+    "己"
+   ],
+   "spaces": [
+    {
+     "space": "h4"
+    }
+   ],
+   "picture": {
+    "width": 4776,
+    "height": 14999,
+    "rows": [
+     1130,
+     9010,
+     3800,
+     10265
+    ],
+    "numbers": "A 1-42, B 1-44, C 1-84, D 1-66, E 1-56, F 1-56, G 1-66, H 1-66, I 1-56, J 1-56, K 1-66, L 1-83, M 1-66, N 1-66, O 1-56, P 1-56, Q 1-66, R 1-32, S 1-102, T 1-82, U 1-72, V 1-72, W 1-82, X 1-82, Y 1-72, Z 1-72, 甲 1-82, 乙 1-99, 丙 1-82, 丁 1-82, 戊 1-72, 己 1-72",
+    "booths": [
+     {
+      "region": [
+       3320,
+       9020,
+       3690,
+       9215
+      ],
+      "prefix": "CPC",
+      "numbers": "CPC 2-3"
+     },
+     {
+      "region": [
+       3320,
+       9985,
+       3520,
+       10265
+      ],
+      "prefix": "CPC",
+      "numbers": "CPC 1-1"
+     },
+     {
+      "region": [
+       1945,
+       9395,
+       2035,
+       9840
+      ],
+      "prefix": "CPC",
+      "numbers": "CPC 5-9"
+     }
+    ],
+    "expect": {
+     "desks": 2208,
+     "corporate": 5
+    }
+   },
+   "nav": {
+    "region": [
+     [
+      [
+       1072,
+       8942
+      ],
+      [
+       1072,
+       10333
+      ],
+      [
+       3767,
+       10333
+      ],
+      [
+       4331,
+       9796
+      ],
+      [
+       4331,
+       8942
+      ]
+     ]
+    ],
+    "clearance": 0.3,
+    "cell": 0.25,
+    "spur": 3,
+    "ignoreSmall": 1.5,
+    "open": 9
+   },
+   "gates": [
+    {
+     "id": "h4.a",
+     "at": [
+      4049,
+      10065
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h5",
+   "title": "5.1 馆",
+   "source": "map",
+   "pages": [],
+   "region": [
+    1040,
+    11048,
+    4360,
+    12479
+   ],
+   "kind": "corporate",
+   "level": "0m",
+   "control": [
+    {
+     "page": [
+      1071.5,
+      11068
+     ],
+     "venue": [
+      -126,
+      -398
+     ]
+    },
+    {
+     "page": [
+      4331,
+      11068
+     ],
+     "venue": [
+      -126,
+      -132
+     ]
+    },
+    {
+     "page": [
+      1071.5,
+      12459
+     ],
+     "venue": [
+      -14,
+      -398
+     ]
+    },
+    {
+     "page": [
+      4331,
+      12459
+     ],
+     "venue": [
+      -14,
+      -132
+     ]
+    }
+   ],
+   "spaces": [
+    {
+     "space": "h5"
+    }
+   ],
+   "picture": {
+    "width": 4776,
+    "height": 14999,
+    "booths": [
+     {
+      "region": [
+       1400,
+       11130,
+       3600,
+       12390
+      ],
+      "prefix": "CPB",
+      "full": [
+       "CPS"
+      ],
+      "numbers": "CPB 1-98, CPS 39-81"
+     }
+    ],
+    "expect": {
+     "corporate": 104
+    }
+   },
+   "nav": {
+    "region": [
+     [
+      [
+       1072,
+       12459
+      ],
+      [
+       4331,
+       12459
+      ],
+      [
+       4331,
+       11590
+      ],
+      [
+       3767,
+       11068
+      ],
+      [
+       1072,
+       11068
+      ]
+     ]
+    ],
+    "clearance": 0.3,
+    "cell": 0.25,
+    "spur": 3,
+    "ignoreSmall": 1.5,
+    "open": 9
+   },
+   "gates": [
+    {
+     "id": "h5.a",
+     "at": [
+      4049,
+      11329
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h6",
+   "title": "6.1 馆",
+   "source": "map",
+   "pages": [],
+   "region": [
+    1040,
+    13199,
+    4360,
+    14630
+   ],
+   "kind": "corporate",
+   "level": "0m",
+   "control": [
+    {
+     "page": [
+      1071.5,
+      13219
+     ],
+     "venue": [
+      6,
+      -398
+     ]
+    },
+    {
+     "page": [
+      4331,
+      13219
+     ],
+     "venue": [
+      6,
+      -132
+     ]
+    },
+    {
+     "page": [
+      1071.5,
+      14610
+     ],
+     "venue": [
+      118,
+      -398
+     ]
+    },
+    {
+     "page": [
+      4331,
+      14610
+     ],
+     "venue": [
+      118,
+      -132
+     ]
+    }
+   ],
+   "spaces": [
+    {
+     "space": "h6"
+    }
+   ],
+   "picture": {
+    "width": 4776,
+    "height": 14999,
+    "booths": [
+     {
+      "region": [
+       1400,
+       13255,
+       3600,
+       14515
+      ],
+      "prefix": "CPA",
+      "full": [
+       "CPS"
+      ],
+      "numbers": "CPA 1-98, CPS 1-37"
+     }
+    ],
+    "expect": {
+     "corporate": 112
+    }
+   },
+   "nav": {
+    "region": [
+     [
+      [
+       1072,
+       13219
+      ],
+      [
+       1072,
+       14610
+      ],
+      [
+       3767,
+       14610
+      ],
+      [
+       4331,
+       14088
+      ],
+      [
+       4331,
+       13219
+      ]
+     ]
+    ],
+    "clearance": 0.3,
+    "cell": 0.25,
+    "spur": 3,
+    "ignoreSmall": 1.5,
+    "open": 9
+   },
+   "gates": [
+    {
+     "id": "h6.a",
+     "at": [
+      4049,
+      14349
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h8",
+   "title": "8.1 馆",
+   "source": "map",
+   "pages": [],
+   "region": [
+    1040,
+    388,
+    4360,
+    1819
+   ],
+   "kind": "circle",
+   "level": "0m",
+   "control": [
+    {
+     "page": [
+      1071.5,
+      408
+     ],
+     "venue": [
+      394,
+      13
+     ]
+    },
+    {
+     "page": [
+      4331,
+      408
+     ],
+     "venue": [
+      128,
+      13
+     ]
+    },
+    {
+     "page": [
+      1071.5,
+      1799
+     ],
+     "venue": [
+      394,
+      126
+     ]
+    },
+    {
+     "page": [
+      4331,
+      1799
+     ],
+     "venue": [
+      128,
+      126
+     ]
+    }
+   ],
+   "area": "捌",
+   "blocks": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z",
+    "EE",
+    "VV",
+    "甲",
+    "乙",
+    "丙",
+    "丁",
+    "戊",
+    "己",
+    "庚",
+    "辛",
+    "壬"
+   ],
+   "spaces": [
+    {
+     "space": "h8"
+    }
+   ],
+   "picture": {
+    "width": 4776,
+    "height": 14999,
+    "rows": [
+     1130,
+     475,
+     3800,
+     1735
+    ],
+    "numbers": "A 1-24, B 1-24, C 1-26, D 1-26, E 1-66, F 1-66, G 1-56, H 1-56, I 1-66, J 1-66, K 1-56, L 1-54, M 1-66, N 1-85, O 1-66, P 1-66, Q 1-66, R 1-56, S 1-66, T 1-30, U 1-30, V 1-82, W 1-82, X 1-72, Y 1-72, Z 1-82, EE 67-83, VV 83-99, 甲 1-82, 乙 1-72, 丙 1-72, 丁 1-82, 戊 1-100, 己 1-82, 庚 1-82, 辛 1-82, 壬 1-75",
+    "booths": [
+     {
+      "region": [
+       3290,
+       1380,
+       3770,
+       1740
+      ],
+      "prefix": "CPG",
+      "full": [
+       "CPG"
+      ],
+      "numbers": "CPG 1-1"
+     }
+    ],
+    "expect": {
+     "desks": 2270,
+     "corporate": 1
+    }
+   },
+   "nav": {
+    "region": [
+     [
+      [
+       1072,
+       408
+      ],
+      [
+       1072,
+       1799
+      ],
+      [
+       3767,
+       1799
+      ],
+      [
+       4331,
+       1257
+      ],
+      [
+       4331,
+       408
+      ]
+     ]
+    ],
+    "clearance": 0.3,
+    "cell": 0.25,
+    "spur": 3,
+    "ignoreSmall": 1.5,
+    "open": 9
+   },
+   "gates": [
+    {
+     "id": "h8.a",
+     "at": [
+      4049,
+      1528
+     ]
+    }
+   ]
+  }
+ ]
+}

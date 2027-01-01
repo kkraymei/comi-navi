@@ -1,3 +1,3 @@
-{ "name": "@cmmap/editor", "version": "0.5.0", "private": true, "type": "module",
+{ "name": "@cmmap/editor", "version": "0.5.1", "private": true, "type": "module",
   "scripts": { "dev": "vite", "build": "vite build" },
   "dependencies": { "@cmmap/core": "*", "@cmmap/mapkit": "*", "idb": "^8.0.4", "pdfjs-dist": "^6.5.438", "react": "^19.3.1", "react-dom": "^19.3.1" } }

@@ -7,7 +7,7 @@ import { mapRef } from './map/controller.ts';
 import { prerequisites, refPlan } from './info.ts';
 import { isPending } from './packs.ts';
 import { allPois, anchorFor, get, levelName, placeOf, routeOptions, set, setPosition, spaceName, toast, updateEntry, type Leg, type NavState, type PlaceRef, type PlanState, type State } from './store.ts';
-import { defaultDepart, eventNow, fmtMin, toHHMM, toSec } from './time.ts';
+import { defaultDepart, eventNow, fmtMin, toHHMM, dayHours, toSec } from './time.ts';
 
 // ───────────── 求解放在 Worker，避免卡住地图 ─────────────
 
@@ -69,11 +69,11 @@ function collect(s: State, day: number) {
 /** 一站的停留与时间限制，规划与推演共用 */
 function stopTimes(s: State, e: Entry, day: number): Pick<PlanStop, 'staySec' | 'openAt' | 'deadline' | 'windows'> {
   const d = s.event!.days.find((x) => x.id === day)!, booth = e.code ? s.index!.get(e.code)?.booth : undefined, x = refPlan(s, e, day);
-  const hours = booth?.kind === 'corporate' ? d.hours.corporate ?? d.hours.circle : d.hours.circle, close = e.code ? toSec(hours[1]) : 86400;
+  const hours = dayHours(d, booth?.kind === 'corporate'), close = e.code && hours ? toSec(hours[1]) : 86400;
   // 只公布了开始时间的，用户同意后从那时起按开放时间安排
   const first = x && !x.windows.length && x.open.length ? Math.min(...x.open.map((y) => toSec(y.start!))) : 0;
   return {
-    staySec: (e.stayMin ?? s.settings.defaultStay) * 60, openAt: Math.max(e.code && !x?.windows.length ? toSec(hours[0]) : 0, e.openFrom ? toSec(e.openFrom) : 0, first), deadline: Math.min(e.deadline ? toSec(e.deadline) : 86400, close),
+    staySec: (e.stayMin ?? s.settings.defaultStay) * 60, openAt: Math.max(e.code && hours && !x?.windows.length ? toSec(hours[0]) : 0, e.openFrom ? toSec(e.openFrom) : 0, first), deadline: Math.min(e.deadline ? toSec(e.deadline) : 86400, close),
     ...(x?.windows.length ? { windows: x.windows.map((w) => (w.fixed ? w : { ...w, to: Math.min(w.to, close) })) } : {}),
   };
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NavGraph, defaultRouteOptions, type Vec2, type VenuePackage } from '@cmmap/core';
-import { applyAffine, buildFrame, detectBlocks, detectCells, detectCorporate, detectWalls, fitAffine, generateNetwork, gridCells, groupIslands, invertAffine, mergePages, rectsIn, suggestBlocks, type Box, type Frame, type PageModel } from '../src/index.ts';
+import fs from 'node:fs';
+import { auditEvent, EventIndex, NavGraph, defaultRouteOptions, validateEvent, type Vec2, type VenuePackage } from '@cmmap/core';
+import { samplePicture } from '../../../tools/sample-picture.ts';
+import { buildEvent, imageSize, pictureScale, readPicture, type Bitmap, applyAffine, buildFrame, detectBlocks, detectCells, detectCorporate, detectWalls, fitAffine, generateNetwork, gridCells, groupIslands, invertAffine, mergePages, rectsIn, suggestBlocks, type Box, type Frame, type PageModel } from '../src/index.ts';
 
 /** 用代码画一页「配置图」：可放桌格、文字、墙 */
 class Page {
@@ -118,5 +120,49 @@ describe('图幅构建', () => {
     expect(has('ア', 2)!.blocked).toBe(true);
     expect(has('ア', 3)).toBeUndefined();
     expect(has('イ', 50)).toBeTruthy();
+  });
+});
+
+describe('图片识别', () => {
+  const venue = JSON.parse(fs.readFileSync(new URL('../../../packs/venues/necc-shanghai/necc-shanghai.venue.json', import.meta.url), 'utf8')) as VenuePackage;
+  const s = samplePicture(venue), f = s.project.frames[0]!, noise = (b: Bitmap, amp: number): Bitmap => { let r = 7; return { ...b, data: b.data.map((v, i) => (i % 4 === 3 ? v : v + (((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648) * 2 - 1) * amp)) }; };
+  const nos = (b: Bitmap, spec = f.picture!, blocks = f.blocks!) => { const r = readPicture(spec, blocks, b), m: Record<string, number[]> = {}; for (const c of r.cells) (m[c.block] ??= []).push(c.no); for (const k in m) m[k]!.sort((x, y) => x - y); return { r, m }; };
+  const all = { A: range(40), B: range(40), H: range(32) };
+  function range(n: number): number[] { return Array.from({ length: n }, (_, i) => i + 1); }
+  it('格子、没写出来的编号、排号、星标盖住的格子、企业展台与柱子', () => {
+    const { r, m } = nos(s.bitmap);
+    expect(m).toEqual(all);
+    expect(r.issues).toEqual([]);
+    expect(r.cells.filter((c) => c.marked).map((c) => c.block + c.no)).toEqual(['B33']);
+    expect(r.cells.find((c) => c.block === 'A' && c.no === 1)).toMatchObject({ side: 'left' });
+    expect(r.booths.map((b) => b.no).sort()).toEqual(['CPA32', 'CPA45', 'CPS26']);
+    expect(r.pillars).toHaveLength(1);
+    expect(r.backs).toHaveLength(3);
+  });
+  it('有杂色时结果不变', () => expect(nos(noise(s.bitmap, 24)).m).toEqual(all));
+  it('排号看不清时按编号范围推断；没有范围就宁可不认', () => {
+    // 抹掉 H 的排号
+    const b = { ...s.bitmap, data: s.bitmap.data.slice() };
+    for (let y = 470; y < 540; y++) b.data.fill(255, (y * b.width + 1087) * 4, (y * b.width + 1113) * 4);
+    expect(nos(b).m).toEqual(all);
+    const { numbers: _n, ...rest } = f.picture!;
+    expect(nos(b, { ...rest, rows: [1020, 350, 1200, 850] }).m).toEqual({});
+  });
+  it('生成的地图每个摊位都走得到，编号与企业编号能查到', () => {
+    const e = buildEvent(s.project, [buildFrame(f, s.bitmap)], venue), a = auditEvent(venue, e), x = new EventIndex(e);
+    expect(validateEvent(e, venue)).toEqual([]);
+    expect([a.total, a.reachable, a.stepFree]).toEqual([115, 115, 115]);
+    for (const q of ['壹A01', '1.1B-40', '一馆 H32', 'cps26']) expect(x.resolve(q).ok, q).toBe(true);
+    expect(x.splits).toBe(false);
+  });
+  it('按长宽比认出是不是同一张图；尺寸从文件头读出', () => {
+    const spec = f.picture!;
+    expect(pictureScale(spec, 3300, 1432)).toBe(1);
+    expect(pictureScale(spec, 1650, 716)).toBe(2);
+    expect(pictureScale(spec, 3300, 1500)).toBeNull();
+    expect(imageSize(s.png())).toEqual({ width: 3300, height: 1432 });
+    expect(imageSize(new TextEncoder().encode('%PDF-1.7 这不是图片，只是一段够长的文字'))).toBeNull();
+    const jpg = new Uint8Array(40); jpg.set([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc2, 0, 17, 8, 0x3a, 0x97, 0x12, 0xa8]);
+    expect(imageSize(jpg)).toEqual({ width: 4776, height: 14999 });
   });
 });

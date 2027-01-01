@@ -7,14 +7,18 @@ import { applyAffine, fitAffine, type Affine, type ControlPoint } from './affine
 import { detectBlocks, detectCorporate, detectFloor, detectWalls, groupIslands, partnerOf, type Box, type Cell, type Island } from './detect.ts';
 import { accessOnNetwork, generateNetwork, Raster } from './navgen.ts';
 import type { PageModel } from './page.ts';
+import { readPicture, type PictureSpec } from './picture.ts';
+import type { Bitmap, Side } from './rows.ts';
 
 /**
  * 地图工程：编辑器保存的内容，也是命令行构建的输入。
- * 只记录「如何从官方配置图得到地图」以及人工校正，不含官方图本身。坐标单位均为页面 pt（左上原点）。
+ * 只记录「如何从官方配置图得到地图」以及人工校正，不含官方图本身。坐标单位均为页面 pt（左上原点）；官方只发图片时为像素。
  */
 export interface MapProject {
   format: Format<'project'>;
   schema: 1;
+  /** 需要这个版本以上的 App 才能生成地图；目录会据此对旧版本隐藏 */
+  minApp?: string;
   event: {
     id: string;
     version: string;
@@ -61,13 +65,15 @@ export interface Frame {
   /** 官方注明不设摊的编号 */
   excluded?: Record<string, number[]>;
   /** floor：可走区域不写在工程里，而是取用户的 PDF 上包含这一点的底色图形。工程因此不必描出图面轮廓 */
-  nav: { region: Vec2[][]; floor?: Vec2; clearance?: number; cell?: number; spur?: number; ignoreSmall?: number };
+  nav: { region: Vec2[][]; floor?: Vec2; clearance?: number; cell?: number; spur?: number; ignoreSmall?: number; /** 空旷处的网格走道间隔（米） */ open?: number };
   /** 场馆 portal 在图上的位置 */
   gates: { id: string; at: Vec2 }[];
   extraWalls?: Vec2[][];
   zones?: { id: string; name: string; kind: EventZone['kind']; polygon: Vec2[] }[];
   pois?: { kind: PoiKind; name: string; at: Vec2 }[];
   edits?: FrameEdits;
+  /** 官方只发图片时：从像素里认摊位。此时 pages 为空 */
+  picture?: PictureSpec;
 }
 
 /** 人工校正，按中心点就近匹配，重新解析后仍然有效 */
@@ -133,8 +139,12 @@ export function mergePages(parts: { model: PageModel; dx: number; dy: number }[]
   return out;
 }
 
-export function buildFrame(source: Frame, model: PageModel): BuiltFrame {
-  const issues: BuiltFrame['issues'] = [];
+const SIDES: Record<Side, Vec2> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+
+export function buildFrame(source: Frame, input: PageModel | Bitmap): BuiltFrame {
+  const issues: BuiltFrame['issues'] = [], bitmap = 'data' in input ? input : null, model: PageModel = 'data' in input ? { width: input.width, height: input.height, glyphs: [], shapes: [] } : input;
+  if (!source.picture !== !bitmap) throw new Error(`${source.title}：图幅与文件类型不符`);
+  const pic = bitmap && readPicture(source.picture!, source.blocks ?? [], bitmap);
   const floor = source.nav.region.length || !source.nav.floor ? null : detectFloor(model, source.nav.floor, source.region);
   if (source.nav.floor && !source.nav.region.length && !floor) issues.push({ level: 'error', message: `${source.title}：图上找不到馆内底色，请手工画出可走区域` });
   const frame: Frame = floor ? { ...source, nav: { ...source.nav, region: [floor] } } : source;
@@ -145,10 +155,20 @@ export function buildFrame(source: Frame, model: PageModel): BuiltFrame {
   if (rms > 3) issues.push({ level: 'warn', message: `${frame.title}：配准残差 ${rms.toFixed(1)} m 偏大` });
 
   // ── 桌位 ──
-  type Raw = { cell: Cell; block: string; island: Island | null; blocked: boolean };
+  type Raw = { cell: Cell; block: string; island: Island | null; blocked: boolean; side?: Side };
   const raws: Raw[] = [];
   const labels: BuiltFrame['labels'] = [];
-  if (frame.kind === 'circle') {
+  if (pic) {
+    for (const c of pic.cells) raws.push({ cell: { box: c.box, no: c.no, text: String(c.no), shaded: false }, block: c.block, island: null, blocked: false, side: c.side });
+    for (const l of pic.labels) labels.push({ block: l.block, at: T([l.x, l.y]) });
+    for (const m of pic.issues) issues.push({ level: 'warn', message: `${frame.title}：${m}` });
+    for (const n of frame.blocks ?? []) {
+      const nos = new Set(pic.cells.filter((c) => c.block === n).map((c) => c.no)), lost: number[] = [];
+      if (!nos.size) { issues.push({ level: 'error', message: `${frame.title}：没有认出 ${n} 排` }); continue; }
+      for (let k = Math.min(...nos); k <= Math.max(...nos); k++) if (!nos.has(k)) lost.push(k);
+      if (lost.length) issues.push({ level: 'warn', message: `${n} 缺少编号 ${lost.join(', ')}` });
+    }
+  } else if (frame.kind === 'circle') {
     const det = detectBlocks(model, { region: frame.region, blocks: frame.blocks ?? [], wallBlock: frame.wallBlock ?? '' });
     const islandOf = new Map<Cell, Island>();
     for (const is of det.islands) for (const c of is.cells) islandOf.set(c, is);
@@ -181,7 +201,13 @@ export function buildFrame(source: Frame, model: PageModel): BuiltFrame {
   // ── 企业摊位 ──
   const corp: { no: string; page: Box }[] = [];
   const blanks: Box[] = [];
-  if (frame.kind === 'corporate') {
+  if (pic) {
+    for (const b of pic.booths) {
+      if (corp.some((c) => c.no === b.no)) continue;
+      corp.push({ no: b.no, page: b.box });
+    }
+    blanks.push(...pic.solid);
+  } else if (frame.kind === 'corporate') {
     // 同页的名录、说明文字里也有编号，只取可走区域内的
     const within = (x: number, y: number) => frame.nav.region.some((r) => pointInPolygon([x, y], r));
     const det = detectCorporate(model, frame.region, within);
@@ -198,7 +224,7 @@ export function buildFrame(source: Frame, model: PageModel): BuiltFrame {
   for (const a of edits.addCorporate ?? []) corp.push({ no: a.no, page: a.box });
 
   // ── 障碍 ──
-  let walls = frame.kind === 'circle' ? detectWalls(model, frame.region) : [];
+  let walls = pic ? pic.pillars.map(rectOf) : frame.kind === 'circle' ? detectWalls(model, frame.region) : [];
   // 桌格内的黑块是柱子，桌位本身已是障碍
   walls = walls.filter((w) => { const [a, b, c, d] = bbox(w); return !raws.some((r) => (a + c) / 2 > r.cell.box[0] && (a + c) / 2 < r.cell.box[2] && (b + d) / 2 > r.cell.box[1] && (b + d) / 2 < r.cell.box[3]); });
   for (const p of edits.removeWalls ?? []) { const i = walls.findIndex((w) => pointInPolygon(p, w)); if (i >= 0) walls.splice(i, 1); }
@@ -210,14 +236,16 @@ export function buildFrame(source: Frame, model: PageModel): BuiltFrame {
   const regionM = frame.nav.region.map((r) => r.map(T)), wallsM = walls.map((w) => w.map(T));
   // 页面坐标与场馆坐标是否差 90°
   const o0 = T([0, 0]), o1 = T([1, 0]), turned = Math.abs(o1[0] - o0[0]) < Math.abs(o1[1] - o0[1]);
-  const back = wallSides(raws.map((r, i) => ({ box: deskBoxes[i]!, axis: r.island && r.island.kind !== 'island' && r.island.cells.length > 1 ? (turned ? (r.island.axis === 'x' ? 'y' : 'x') : r.island.axis) : null, wall: r.island?.kind !== 'island' })), regionM, wallsM);
+  // 图片上编号写在格子朝通道的一侧，朝向不用推
+  const facing = (s: Side): number => { const [dx, dy] = SIDES[s], p = T([dx, dy]), deg = (Math.atan2(p[1] - o0[1], p[0] - o0[0]) * 180) / Math.PI; return ((Math.round(deg / 90) * 90) + 360) % 360; };
+  const back: ({ face: number; strip?: Vec2[] } | null)[] = pic ? raws.map((r) => (r.side ? { face: facing(r.side) } : null)) : wallSides(raws.map((r, i) => ({ box: deskBoxes[i]!, axis: r.island && r.island.kind !== 'island' && r.island.cells.length > 1 ? (turned ? (r.island.axis === 'x' ? 'y' : 'x') : r.island.axis) : null, wall: r.island?.kind !== 'island' })), regionM, wallsM);
   const gen = generateNetwork({
     region: regionM,
     // 壁位与墙之间是摊主的活动区，不算通道
-    obstacles: [...deskBoxes.map(rectOf), ...back.flatMap((b) => (b ? [b.strip] : [])), ...corpBoxes.map(rectOf), ...blanks.map((b) => rectOf(b).map(T))],
+    obstacles: [...deskBoxes.map(rectOf), ...back.flatMap((b) => (b?.strip ? [b.strip] : [])), ...(pic?.backs ?? []).map((b) => rectOf(b).map(T)), ...corpBoxes.map(rectOf), ...blanks.map((b) => rectOf(b).map(T))],
     walls: wallsM,
     gates: frame.gates.map((g) => ({ id: g.id, at: T(g.at) })),
-    clearance: frame.nav.clearance ?? 0.3, cell: frame.nav.cell ?? 0.25, spur: frame.nav.spur ?? 3, ignoreSmall: frame.nav.ignoreSmall ?? 0,
+    clearance: frame.nav.clearance ?? 0.3, cell: frame.nav.cell ?? 0.25, spur: frame.nav.spur ?? 3, ignoreSmall: frame.nav.ignoreSmall ?? 0, ...(frame.nav.open ? { open: frame.nav.open } : {}),
   });
   let network: BuiltFrame['network'];
   if (edits.network) {
@@ -264,11 +292,11 @@ export function buildFrame(source: Frame, model: PageModel): BuiltFrame {
       // 壁位：背后是墙，朝向取离通道最近且无遮挡的一侧；沿排方向作为次选
       const along = r.island && r.island.cells.length > 1 ? r.island.axis : null;
       let best = Infinity;
-      for (const deg of face !== null ? [face] : [0, 90, 180, 270]) {
+      for (const deg of face !== null && !pic ? [face] : [0, 90, 180, 270]) {
         const a = accessOnNetwork(start(deg), network.nodes, plain, gen.raster, 16);
         if (!a) continue;
-        const cost = a.dist + ((deg % 180 === 0) === (along === 'x') && along ? 8 : 0);
-        if (cost < best) { best = cost; access = a.point; face = deg; }
+        const cost = a.dist + ((deg % 180 === 0) === (along === 'x') && along ? 8 : 0) + (pic && face !== null && deg !== face ? 6 : 0);
+        if (cost < best) { best = cost; access = a.point; if (!pic || face === null) face = deg; }
       }
     }
     if (!access && !r.blocked) issues.push({ level: 'error', message: `${r.block}${r.cell.no} 无法接入通道`, at: c });

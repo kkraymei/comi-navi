@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { auditEvent, defaultRouteOptions, EventIndex, NavGraph, pointInPolygon, validateEvent, validateVenue, type EventPackage, type VenuePackage } from '@cmmap/core';
+import { auditEvent, defaultRouteOptions, EventIndex, NavGraph, parsePackIndex, pointInPolygon, validateEvent, validateVenue, type EventPackage, type VenuePackage } from '@cmmap/core';
 import { buildEvent, buildFrame, suggestBlocks, type BuiltFrame, type MapProject } from '@cmmap/mapkit';
 import { INDEX_FILE, indexJson, listPacks } from '../pack-index.ts';
 import { EVENT_DIR, LOCAL_DIR, RECIPE_DIR, ROOT, VENUE_DIR } from '../paths.ts';
@@ -12,13 +12,14 @@ import { SourceReader } from '../pdf.ts';
 const read = <T>(f: string) => JSON.parse(fs.readFileSync(f, 'utf8')) as T;
 const venue = read<VenuePackage>(path.join(VENUE_DIR, 'tokyo-big-sight/tokyo-big-sight.venue.json'));
 const demo = read<MapProject>(path.join(EVENT_DIR, 'demo/demo.project.json')), c109 = read<MapProject>(path.join(RECIPE_DIR, 'c109.project.json'));
+const necc = read<VenuePackage>(path.join(VENUE_DIR, 'necc-shanghai/necc-shanghai.venue.json')), cp33 = read<MapProject>(path.join(RECIPE_DIR, 'cp33.project.json'));
 
 async function generate(project: MapProject, dir: string): Promise<EventPackage> {
   const r = new SourceReader(project, dir), built: BuiltFrame[] = [];
   for (const f of project.frames) {
     const model = await r.frame(f);
     built.push(buildFrame(f, model));
-    if (f.kind === 'circle') expect([...suggestBlocks(model, f.region)].sort(), f.title).toEqual([...f.blocks!].sort());
+    if (!('data' in model) && f.kind === 'circle') expect([...suggestBlocks(model, f.region)].sort(), f.title).toEqual([...f.blocks!].sort());
   }
   await r.close();
   return buildEvent(project, built, venue);
@@ -57,11 +58,35 @@ describe('分发边界', () => {
       const text = fs.readFileSync(path.join(ROOT, f), 'utf8'), p = JSON.parse(text) as MapProject & Record<string, unknown>;
       expect(text).not.toMatch(/data:|base64|%PDF/);
       for (const k of ['desks', 'corporate', 'structures']) expect(p[k], k).toBeUndefined();
+      for (const x of p.frames) if (x.picture) {
+        // 图片型：只有去哪里认、编号从几到几、官方公布的总数
+        expect(Object.keys(x.picture).sort().filter((k) => !['width', 'height', 'rows', 'numbers', 'booths', 'expect'].includes(k)), x.title).toEqual([]);
+        expect(x.picture.booths?.length ?? 0, x.title).toBeLessThanOrEqual(3);
+        expect(p.minApp, '0.5.0 及以前不认得图片型规则').toBe('0.5.1');
+      }
       for (const x of p.frames) {
         expect(x.nav.region.flat().length, `${x.title} 的可走区域不应照图描绘，改用 nav.floor`).toBeLessThanOrEqual(8);
         expect((x.edits?.addCells?.length ?? 0) + (x.edits?.addCorporate?.length ?? 0) + (x.edits?.network?.nodes.length ?? 0), x.title).toBe(0);
       }
     }
+  });
+  it('仓库里没有官方图片：能当作来源的图一张也不收', () => {
+    const shas = new Set([c109, cp33].flatMap((p) => p.sources.map((s) => s.sha256)));
+    for (const f of files.filter((f) => /\.(jpe?g|png|webp|gif|bmp|pdf)$/i.test(f))) expect(shas.has(crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex')), f).toBe(false);
+  });
+  it('图片型规则不让旧版 App 看到', () => {
+    const json = JSON.parse(fs.readFileSync(INDEX_FILE, 'utf8')) as { packs: { id: string }[]; gated: { id: string; minApp: string }[] };
+    expect(json.packs.some((p) => p.id === 'cp33')).toBe(false);
+    expect(json.gated.map((p) => [p.id, p.minApp])).toEqual([['cp33', '0.5.1']]);
+    expect(parsePackIndex(json, '0.5.0').some((p) => p.id === 'cp33')).toBe(false);
+    expect(parsePackIndex(json, '0.5.1').some((p) => p.id === 'cp33')).toBe(true);
+  });
+  it('图片型展会没有地图时也能打开，编号能写能读', () => {
+    const e = buildEvent(cp33, [], necc);
+    expect(validateEvent(e, necc).filter((i) => i.level === 'error')).toEqual([]);
+    for (const x of e.access!.entrances) expect(necc.pois.some((p) => p.id === x.poi), x.poi).toBe(true);
+    const en = cp33.event.i18n!.en!;
+    for (const t of [...e.access!.entrances.flatMap((x) => [x.name, x.note ?? '']), e.access!.note!, ...e.days.map((d) => d.label), ...cp33.sources.map((x) => x.title)]) if (/[^\x00-\x7f]/.test(t)) expect(en[t] ? null : t).toBeNull();
   });
   it('只有布局规则、还没有地图的展会也能打开', () => {
     const e = buildEvent(c109, [], venue);

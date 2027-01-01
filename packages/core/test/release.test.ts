@@ -18,5 +18,8 @@ describe('检查更新', () => {
     expect(remote.map((r) => r.id)).toEqual(['c109', 'c110', 'v']);
     expect(newerPacks(remote, [{ type: 'event', id: 'c109', version: '2026.12.31' }, { type: 'venue', id: 'v', version: '1' }]).map((r) => [r.id, r.installed])).toEqual([['v', '1'], ['c110', null]]);
     expect(parsePackIndex({ format: 'cmmap.index', schema: 2, packs: [] })).toEqual([]);
+    // 要求更高版本的数据包单独放，旧版看不到，新版按自己的版本取
+    const index = { format: 'cmmap.index', schema: 1, packs: [p({})], gated: [p({ id: 'cp', type: 'recipe', minApp: '0.5.1' }), p({ id: 'next', type: 'recipe', minApp: '0.6.0' }), p({ id: 'bad', type: 'recipe' })] };
+    expect([undefined, '0.5.0', '0.5.1', '1.0.0'].map((v) => parsePackIndex(index, v).map((r) => r.id).sort())).toEqual([['c109'], ['c109'], ['c109', 'cp'], ['c109', 'cp', 'next']]);
   });
 });

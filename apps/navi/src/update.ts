@@ -45,9 +45,9 @@ export async function checkUpdate(): Promise<UpdateState> {
     if (swRegistration) void swRegistration.update().catch(() => undefined);
     const [rel, idx] = await Promise.all([
       fetchPublic(RELEASE_API).then(async (r) => (r ? parseRelease(await r.json(), REPOS) : null)),
-      fetchPublic(`${PACKS_BASE}index.json`).then(async (r) => (r ? parsePackIndex(await r.json()) : [])),
+      fetchPublic(`${PACKS_BASE}index.json`).then(async (r) => (r ? parsePackIndex(await r.json(), APP_VERSION) : [])),
     ]);
-    // 有布局规则的展会一律在本机由官方 PDF 生成：即使目录里还留着旧的成品地图，也不下载
+    // 有布局规则的展会一律在本机由官方图生成：即使目录里还留着旧的成品地图，也不下载
     const local = new Set([...idx, ...get().packs].filter((p) => p.type === 'recipe').map((p) => p.id)), offered = idx.filter((p) => p.type !== 'event' || !local.has(p.id));
     set({ update: { status: 'done', at: Date.now(), release: rel && compareVersions(rel.version, APP_VERSION) > 0 ? rel : null, packs: newerPacks(offered, get().packs) } });
     await setKv('updateCheckedAt', Date.now()).catch(() => undefined);
